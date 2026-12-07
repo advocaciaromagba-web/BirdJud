@@ -4,6 +4,8 @@ import { exigirOperador, SemOperador } from "@/lib/plataforma";
 import { NavegacaoDaPlataforma } from "@/componentes/NavegacaoDaPlataforma";
 import { BarraDeUso, CATEGORICA, Colunas, Linha, Numero } from "@/componentes/GraficosDoPainel";
 import { coletarEscalabilidade } from "@/lib/escalabilidade-coleta";
+import { amostrasDosUltimos } from "@/lib/saude-amostra";
+import { DIA, DIAS_GUARDADOS, DIAS_PARA_PROJETAR, HORA, piorPorPeriodo, projetar, type Amostra, type Metrica } from "@/lib/saude-historico";
 import {
   ATENCAO,
   acumular,
@@ -89,6 +91,10 @@ export default async function Escalabilidade() {
   }
 
   const c = await coletarEscalabilidade();
+  // O historico: um retrato a cada 15 minutos, tirado pelo trabalhador.
+  const historico: Amostra[] = await amostrasDosUltimos(DIAS_GUARDADOS).catch(() => []);
+  const seteDias = historico.filter((a) => a.em.getTime() >= Date.now() - 7 * DIA);
+  const serie = (amostras: Amostra[], tamanho: number, metrica: Metrica) => piorPorPeriodo(amostras, tamanho, metrica).map((x) => x.valor);
   const { banco, fila, volumes, crescimento, consumo, processo, espaco, servicos } = c;
 
   // --- Recursos e gargalos -------------------------------------------------
@@ -386,6 +392,82 @@ export default async function Escalabilidade() {
           </div>
         ) : (
           indisponivel("o crescimento")
+        )}
+      </section>
+
+      {/* ------------------------------------------------------------------ */}
+      <section className="mt-8">
+        <h2 className="text-xl font-bold">Histórico de saúde</h2>
+        <p className="ajuda">
+          O trabalhador tira um retrato da plataforma a cada 15 minutos e guarda por {DIAS_GUARDADOS} dias. Os gráficos mostram o pior momento de cada hora (7 dias) e de
+          cada dia ({DIAS_GUARDADOS} dias): a média esconderia os minutos em que a fila travou.
+        </p>
+        {historico.length < 2 ? (
+          <p className="vazio mt-3">Ainda não há histórico. As primeiras amostras aparecem cerca de meia hora depois que o trabalhador sobe com esta versão.</p>
+        ) : (
+          <>
+            <div className="mt-3 grid gap-4 lg:grid-cols-2">
+              {(["bancoBytes", "arquivosBytes"] as const).map((metrica) => {
+                const limite = metrica === "bancoBytes" ? c.espaco.banco?.limiteBytes : c.espaco.arquivos?.limiteBytes;
+                const p = limite ? projetar(historico, metrica, limite) : null;
+                const nome = metrica === "bancoBytes" ? "Banco de dados" : "Arquivos";
+                return (
+                  <div key={metrica} className="cartao">
+                    <h3 className="font-semibold">{nome}: quando enche</h3>
+                    {p ? (
+                      <p className="mt-1 text-sm text-slate-700">
+                        {inteiro.format(p.ocupado * 100)}% ocupado. Em {p.diasDeHistorico} dias de histórico, {p.porDia > 0 ? "cresceu" : "variou"} {bytes(Math.abs(p.porDia))} por dia.{" "}
+                        {p.diasAteEncher === null ? (
+                          "Não está crescendo: sem previsão de encher."
+                        ) : (
+                          <strong className={p.diasAteEncher < 60 ? "text-red-700" : undefined}>Nesse ritmo, enche em cerca de {inteiro.format(p.diasAteEncher)} dias.</strong>
+                        )}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-sm text-slate-600">
+                        A projeção aparece com {DIAS_PARA_PROJETAR} dias de histórico{limite ? "" : " e com o limite do volume informado"}. Antes disso, um dia de importação pareceria “enche em uma semana”.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+              <Linha
+                titulo="Fila: trabalhos esperando (7 dias, pior de cada hora)"
+                explicacao="Atrasado é o que espera há mais de 5 minutos: é o sinal de que o trabalhador não está dando conta."
+                series={[
+                  { rotulo: "pendentes", cor: CATEGORICA[0], pontos: serie(seteDias, HORA, "filaPendentes") },
+                  { rotulo: "atrasados", cor: CATEGORICA[3], pontos: serie(seteDias, HORA, "filaAtrasados") },
+                ]}
+                formatar={contagem}
+                rotulosDoEixo={["7 dias atrás", "agora"]}
+              />
+              <Linha
+                titulo="Conexões com o banco (7 dias, pior de cada hora)"
+                explicacao={`O teto do banco é ${historico.at(-1)?.conexoesMaximo ?? "?"} conexões.`}
+                series={[{ rotulo: "conexões abertas", cor: CATEGORICA[1], pontos: serie(seteDias, HORA, "conexoes") }]}
+                formatar={contagem}
+                rotulosDoEixo={["7 dias atrás", "agora"]}
+              />
+              <Linha
+                titulo="Resposta do banco (7 dias, pior de cada hora)"
+                explicacao="Ida e volta de uma consulta mínima, medida pelo trabalhador."
+                series={[{ rotulo: "latência", cor: CATEGORICA[2], pontos: serie(seteDias, HORA, "latenciaMs") }]}
+                formatar={(v) => `${decimal.format(v)} ms`}
+                rotulosDoEixo={["7 dias atrás", "agora"]}
+              />
+              <Linha
+                titulo={`Tamanho do banco e dos arquivos (${DIAS_GUARDADOS} dias, pior de cada dia)`}
+                series={[
+                  { rotulo: "banco", cor: CATEGORICA[0], pontos: serie(historico, DIA, "bancoBytes") },
+                  { rotulo: "arquivos", cor: CATEGORICA[1], pontos: serie(historico, DIA, "arquivosBytes") },
+                ]}
+                formatar={bytes}
+                rotulosDoEixo={[`${Math.min(DIAS_GUARDADOS, Math.max(1, Math.round((Date.now() - historico[0].em.getTime()) / DIA)))} dia(s) atrás`, "agora"]}
+              />
+            </div>
+          </>
         )}
       </section>
 

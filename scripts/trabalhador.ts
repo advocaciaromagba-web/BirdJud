@@ -4,6 +4,8 @@
 //
 // Pode haver mais de um: a reclamacao usa FOR UPDATE SKIP LOCKED, e a regra de
 // um trabalho por escritorio vale entre todos eles.
+import { tirarAmostra } from "../src/lib/saude-amostra";
+import { INTERVALO_DA_AMOSTRA } from "../src/lib/saude-historico";
 import { concluir, destravar, falhar, reclamar } from "../src/lib/fila";
 import { EXECUTORES } from "../src/lib/trabalhos";
 import { ligarGuarda } from "../src/lib/guarda-do-site";
@@ -35,12 +37,20 @@ async function main(): Promise<void> {
   // estado valido: o trabalhador segue igual.
   const desligarGuarda = ligarGuarda();
   let ultimoDestrave = 0;
+  let ultimaAmostra = 0;
 
   while (rodando) {
     if (Date.now() - ultimoDestrave > INTERVALO_DESTRAVE) {
       const soltos = await destravar();
       if (soltos > 0) console.log(`${soltos} trabalho(s) preso(s) devolvido(s) a fila.`);
       ultimoDestrave = Date.now();
+    }
+
+    // O retrato de saude da plataforma, para o painel de escalabilidade ter
+    // historico. Falhar aqui nao para a fila.
+    if (Date.now() - ultimaAmostra > INTERVALO_DA_AMOSTRA) {
+      ultimaAmostra = Date.now();
+      await tirarAmostra().catch((erro) => console.error(`amostra de saude: ${(erro as Error).message}`));
     }
 
     const trabalho = await reclamar();

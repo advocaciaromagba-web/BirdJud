@@ -128,6 +128,11 @@ ALTER TABLE "AvisoDeCobranca" FORCE ROW LEVEL SECURITY;
 ALTER TABLE "RedefinicaoDoOperador" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "RedefinicaoDoOperador" FORCE ROW LEVEL SECURITY;
 
+-- AmostraDeSaude: retrato da plataforma (banco, fila, conexoes). So o plano
+-- de controle le e escreve; nenhum escritorio ve.
+ALTER TABLE "AmostraDeSaude" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "AmostraDeSaude" FORCE ROW LEVEL SECURITY;
+
 -- Escritorio: a propria linha do escritorio tambem so e visivel para ele.
 ALTER TABLE "Escritorio" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "Escritorio" FORCE ROW LEVEL SECURITY;

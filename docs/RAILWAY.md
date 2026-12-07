@@ -68,6 +68,20 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
 > significa perder o acesso a todas as integracoes conectadas. Guarde uma copia
 > fora do Railway.
 
+## Publicar so de madrugada (regra do dono, 07/12/2026)
+
+O Railway publica o que entra no `main`. Para nada subir com o escritorio
+trabalhando:
+
+1. o trabalho do dia vai para o ramo `proxima-versao` (testado e compilado
+   ali; empurrar esse ramo nao publica nada);
+2. a subida e AGENDADA para a madrugada (03h de Brasilia por padrao): o ramo
+   e juntado ao `main`, acompanha-se o deploy e confere-se o `/api/saude`;
+3. depois de publicado, `proxima-versao` volta a partir do `main` novo.
+
+Correcao urgente de algo que esta fora do ar e a excecao, e so com o
+dono avisado.
+
 ## 4. Deploy
 
 A configuracao de deploy mora **no painel de cada servico** (Settings), nao em

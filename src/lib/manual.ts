@@ -285,6 +285,7 @@ export const SECOES: Secao[] = [
     dicas: [
       "Os avisos de tarefa saem em duas entregas por dia, às 12h e às 18h, para o celular de ninguém apitar o dia inteiro. Urgente com entrega no mesmo dia sai na hora.",
       "Marque “É uma meta” para os objetivos da equipe, que ficam ao lado das tarefas.",
+      "Se já existe tarefa aberta do mesmo processo, com entrega no mesmo dia e o mesmo assunto, o sistema avisa antes de criar outra. O mesmo vale para audiência e perícia na Agenda.",
     ],
   },
   {
@@ -313,6 +314,14 @@ export const SECOES: Secao[] = [
         etapas: [
           "Com as OABs monitoradas, o sistema busca no Diário de Justiça Eletrônico Nacional os processos dos últimos 12 meses.",
           "Eles entram cadastrados e, quando as partes batem com o cadastro, já ligados ao cliente.",
+        ],
+      },
+      {
+        titulo: "Achar um processo pelo número ou pela parte",
+        etapas: [
+          "No campo de busca da tela Processos, digite o número (com ou sem pontos, ou só um pedaço) ou o nome de qualquer parte.",
+          "A busca olha o cliente, as partes do processo e as partes lidas nas publicações dele: dá para achar “aquele contra o banco tal”.",
+          "Quando o nome buscado só aparece nas publicações, a linha mostra a parte que casou.",
         ],
       },
     ],
@@ -348,6 +357,9 @@ export const SECOES: Secao[] = [
     dicas: [
       "A sugestão da IA é sempre conferida por uma pessoa antes de virar tarefa: o sistema nunca cria prazo sozinho.",
       "Processo ou cliente que ainda não existe pode ser cadastrado direto a partir da publicação.",
+      "Quando o processo já está cadastrado, a publicação mostra o cliente e a parte contrária, mesmo que o texto do Diário não traga as partes.",
+      "Use o filtro no alto da lista para ver só as publicações de um cliente, de uma parte ou de um processo.",
+      "Duas publicações do mesmo despacho não geram duas tarefas: na segunda, o sistema oferece só marcá-la como tratada.",
     ],
   },
   {
@@ -383,6 +395,16 @@ export const SECOES: Secao[] = [
         ],
       },
       {
+        titulo: "Pedir documentos ao cliente por link ou QR Code",
+        etapas: [
+          "Em Clientes, abra “Pedir documentos por link ou QR Code”. Escolha o cliente (ou digite o nome de quem ainda não é) e a ação.",
+          "Ajuste a lista: desmarque o que não precisa e acrescente o que faltar. Só os documentos pessoais são exigidos; o resto o cliente manda se tiver.",
+          "Clique em “Gerar link e QR Code”. Mostre o QR para a pessoa apontar a câmera, copie o link ou abra o WhatsApp com a lista e o link já escritos.",
+          "O cliente abre no celular, fotografa cada documento e toca em enviar. Os arquivos caem em Arquivos, na pasta do cliente.",
+          "No plano Completo, com a identidade e o comprovante de endereço enviados, a IA faz o primeiro cadastro ou completa o que existe. Confira na ficha.",
+        ],
+      },
+      {
         titulo: "Importar a base que você já tem",
         etapas: [
           "Clique em “Importar planilha” e envie o arquivo (Excel ou CSV).",
@@ -401,6 +423,7 @@ export const SECOES: Secao[] = [
     dicas: [
       "“Pendências do cadastro” diz o que falta e o que aquilo atrapalha (ex.: sem e-mail, o link de pagamento não chega).",
       "Em “Envio automático” você desliga o WhatsApp ou o e-mail de um cliente sem apagar o contato.",
+      "O link do pedido de documentos só serve para enviar: não mostra nada de volta e nunca pede senha. Vale por 30 dias, pode ser cancelado e deixa de funcionar depois do envio.",
     ],
   },
   {

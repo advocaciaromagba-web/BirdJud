@@ -1994,3 +1994,20 @@ model PedidoDeDocumentos {
   @@index([escritorioId, criadoEm])
   @@index([escritorioId, clienteId])
 }
+
+/// Retrato da plataforma a cada 15 minutos, tirado pelo trabalhador e guardado
+/// por 90 dias. So numero. Ver src/lib/saude-historico.ts.
+model AmostraDeSaude {
+  id             String   @id @default(cuid())
+  em             DateTime @default(now())
+  bancoBytes     BigInt
+  arquivosBytes  BigInt
+  conexoes       Int
+  conexoesMaximo Int
+  filaPendentes  Int
+  /// Pendentes ha mais de 5 minutos: e o que diz que a fila nao esta dando conta.
+  filaAtrasados  Int
+  latenciaMs     Float
+
+  @@index([em])
+}
