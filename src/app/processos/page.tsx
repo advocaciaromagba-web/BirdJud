@@ -7,27 +7,40 @@ import { FormularioCriar } from "@/componentes/FormularioCriar";
 import { formatarNumeroProcesso } from "@/lib/leitura-publicacao";
 import { dataBR } from "@/lib/datas";
 import { PartesDoProcesso } from "@/componentes/PartesDoProcesso";
+import { nomesDasPartes, partesQueCasaram, processoCasa, semRepetir } from "@/lib/busca-de-processos";
 
 export default async function PaginaProcessos({
   searchParams,
 }: {
-  searchParams: Promise<{ filtro?: string }>;
+  searchParams: Promise<{ filtro?: string; q?: string }>;
 }) {
   const contexto = await contextoDaPagina(undefined, "PROCESSOS");
 
   const modulos = await modulosAtivos(contexto.escritorioId);
-  const { filtro } = await searchParams;
+  const { filtro, q } = await searchParams;
   const semCliente = filtro === "sem-cliente";
-  const { processos, clientes, total, totalSemCliente } = await comEscritorio(
+  const busca = (q ?? "").trim().slice(0, 120);
+  const { processos: carregados, clientes, total, totalSemCliente, partesDasPublicacoes } = await comEscritorio(
     contexto.escritorioId,
     async (db) => ({
       // Mais recente movimentacao primeiro: e o processo que pede atencao.
       processos: await db.processo.findMany({
         where: semCliente ? { clienteId: null } : undefined,
         orderBy: [{ ultimoAndamentoEm: { sort: "desc", nulls: "last" } }, { criadoEm: "desc" }],
-        take: 500,
+        // Com busca, a comparacao e feita aqui (sem acento, por digitos, nas
+        // partes das publicacoes): carrega o escritorio inteiro para procurar.
+        take: busca ? 5000 : 500,
         include: { cliente: { select: { id: true, nome: true } } },
       }),
+      // A parte contraria muitas vezes so aparece na publicacao.
+      partesDasPublicacoes: busca
+        ? await db.publicacao.findMany({
+            where: { processoId: { not: null } },
+            select: { processoId: true, partes: true },
+            orderBy: { dataDisponibilizacao: "desc" },
+            take: 20000,
+          })
+        : [],
       total: await db.processo.count(),
       totalSemCliente: await db.processo.count({ where: { clienteId: null } }),
       clientes: await db.cliente.findMany({
@@ -36,6 +49,21 @@ export default async function PaginaProcessos({
       }),
     }),
   );
+
+  const dasPublicacoes = new Map<string, string[]>();
+  for (const pub of partesDasPublicacoes) {
+    if (!pub.processoId) continue;
+    dasPublicacoes.set(pub.processoId, [...(dasPublicacoes.get(pub.processoId) ?? []), ...nomesDasPartes(pub.partes)]);
+  }
+  const buscavel = (processo: (typeof carregados)[number]) => ({
+    numero: processo.numero,
+    cliente: processo.cliente?.nome ?? null,
+    partes: semRepetir([...nomesDasPartes(processo.partes), ...(dasPublicacoes.get(processo.id) ?? [])]),
+    vara: processo.vara,
+    tribunal: processo.tribunal,
+  });
+  const achados = busca ? carregados.filter((processo) => processoCasa(buscavel(processo), busca)) : carregados;
+  const processos = achados.slice(0, 500);
 
   return (
     <Estrutura
@@ -62,6 +90,34 @@ export default async function PaginaProcessos({
           Sem cliente ({totalSemCliente})
         </Link>
       </nav>
+      <form method="get" className="mt-3 flex flex-wrap items-center gap-2" role="search">
+        {semCliente ? <input type="hidden" name="filtro" value="sem-cliente" /> : null}
+        <label className="sr-only" htmlFor="busca-de-processos">
+          Buscar processo pelo número ou pelo nome da parte
+        </label>
+        <input
+          id="busca-de-processos"
+          name="q"
+          type="search"
+          defaultValue={busca}
+          placeholder="Número do processo ou nome da parte"
+          className="campo min-w-0 max-w-md flex-1"
+        />
+        <button type="submit" className="botao-secundario">
+          Buscar
+        </button>
+        {busca ? (
+          <Link href={semCliente ? "/processos?filtro=sem-cliente" : "/processos"} className="botao-discreto">
+            Limpar
+          </Link>
+        ) : null}
+      </form>
+      {busca ? (
+        <p className="ajuda mt-2" role="status">
+          {achados.length} processo(s) para “{busca}”{achados.length > processos.length ? `, mostrando os ${processos.length} primeiros` : ""}. A busca olha o número, o
+          cliente e as partes do processo e das publicações dele.
+        </p>
+      ) : null}
       <FormularioCriar
         rota="/api/processos"
         recolhivel
@@ -89,8 +145,9 @@ export default async function PaginaProcessos({
 
       {processos.length === 0 ? (
         <p className="vazio mt-6">
-          Nenhum processo cadastrado ainda. Cadastre o primeiro para que as
-          publicações capturadas encontrem onde se prender.
+          {busca
+            ? "Nenhum processo com esse número ou essa parte. Confira a grafia, ou busque por um pedaço menor do nome."
+            : "Nenhum processo cadastrado ainda. Cadastre o primeiro para que as publicações capturadas encontrem onde se prender."}
         </p>
       ) : (
         <div className="cartao mt-6 overflow-x-auto p-0">
@@ -115,6 +172,15 @@ export default async function PaginaProcessos({
                       {formatarNumeroProcesso(processo.numero)}
                     </Link>
                     {processo.classe ? <div className="text-xs font-normal text-slate-500">{processo.classe}</div> : null}
+                    {busca
+                      ? partesQueCasaram(buscavel(processo), busca)
+                          .slice(0, 3)
+                          .map((nome) => (
+                            <div key={nome} className="text-xs font-normal text-sky-800">
+                              parte: {nome}
+                            </div>
+                          ))
+                      : null}
                     {processo.situacao !== "ATIVO" ? (
                       <div className="text-xs font-normal text-slate-500">{processo.situacao.toLowerCase()}</div>
                     ) : null}

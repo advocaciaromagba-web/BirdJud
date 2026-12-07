@@ -71,6 +71,8 @@ export async function buscar(
           { numero: contem },
           { vara: contem },
           { area: contem },
+          // "o processo do fulano": pelo nome do cliente tambem.
+          { cliente: { nome: contem } },
         ],
       },
       include: { cliente: { select: { nome: true } } },
