@@ -4,7 +4,7 @@
 // quem diz que DIA isso e, com feriado e dia util, e o sistema. Trocar essas
 // duas linhas e o jeito de perder um prazo sem erro nenhum aparecer.
 import { createServer, type Server } from "node:http";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { comEscritorio, prismaPlataforma, semEscritorio } from "../src/lib/prisma";
 import {
   aceitarTriagem,
@@ -29,6 +29,11 @@ d("triagem da publicação", () => {
   const PUBLICADA_EM = new Date("2026-11-03T12:00:00Z");
 
   beforeAll(async () => {
+    // "Hoje" e fixo, dois dias depois da publicacao: a entrega sugerida nunca
+    // cai antes de hoje, e com o relogio de verdade este arquivo passou a
+    // falhar sozinho quando o prazo do exemplo ficou no passado. So a data e
+    // trocada; os temporizadores do banco seguem os de verdade.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-11-05T12:00:00Z") });
     servidor = createServer((req, res) => {
       let corpo = "";
       req.on("data", (p) => (corpo += p));
@@ -59,7 +64,7 @@ d("triagem da publicação", () => {
     process.env.ANTHROPIC_API_KEY = "chave-de-teste";
 
     const e = await prismaPlataforma().escritorio.create({
-      data: { slug: `triagem-${Date.now()}`, nome: "Banca da Triagem" },
+      data: { slug: `triagem-${Math.random().toString(36).slice(2)}`, nome: "Banca da Triagem" },
     });
     escritorio = e.id;
     await comEscritorio(escritorio, async (db) => {
@@ -71,7 +76,7 @@ d("triagem da publicação", () => {
       const u = await db.usuario.create({
         data: semEscritorio({
           nome: "Dra. Triagem",
-          email: `dra-${Date.now()}@triagem.test`,
+          email: `dra-${Math.random().toString(36).slice(2)}@triagem.test`,
           senhaHash: "x",
           papel: "ADMIN",
         }),
@@ -81,6 +86,7 @@ d("triagem da publicação", () => {
   });
 
   afterAll(async () => {
+    vi.useRealTimers();
     delete process.env.ANTHROPIC_BASE_URL;
     if (escritorio) {
       await prismaPlataforma()
@@ -250,8 +256,10 @@ d("triagem da publicação", () => {
   it("aceitar duas vezes não cria duas tarefas", async () => {
     const p = await publicacao("Manifeste-se em 5 dias.");
     const t = await triarPublicacao(escritorio, p.id);
-    const um = await aceitarTriagem(escritorio, t.id, {}, advogada);
-    const dois = await aceitarTriagem(escritorio, t.id, {}, advogada);
+    // CRIAR: as publicacoes deste arquivo sao do mesmo processo e dao a mesma
+    // tarefa; aqui o que se prova e que a MESMA sugestao nao cria duas.
+    const um = await aceitarTriagem(escritorio, t.id, {}, advogada, "CRIAR");
+    const dois = await aceitarTriagem(escritorio, t.id, {}, advogada, "CRIAR");
     expect(um.tarefaId).not.toBeNull();
     expect(dois.tarefaId).toBe(um.tarefaId);
   });
@@ -259,11 +267,25 @@ d("triagem da publicação", () => {
   it("triar de novo refaz a sugestao, mas não mexe na já aceita", async () => {
     const p = await publicacao("Manifeste-se em 5 dias.");
     const t = await triarPublicacao(escritorio, p.id);
-    await aceitarTriagem(escritorio, t.id, {}, advogada);
+    await aceitarTriagem(escritorio, t.id, {}, advogada, "CRIAR");
 
     saida = { ...saida, titulo: "Outra coisa", especie: "AGENDAMENTO" };
     const refeita = await triarPublicacao(escritorio, p.id);
     expect(refeita.titulo).not.toBe("Outra coisa");
+  });
+
+  it("outra publicacao do mesmo despacho nao cria a tarefa de novo: pergunta, e pode so ligar", async () => {
+    const p = await publicacao("Citada para contestar no prazo de 15 dias.");
+    const t = await triarPublicacao(escritorio, p.id);
+    const antes = await comEscritorio(escritorio, (db) => db.tarefa.count());
+    await expect(aceitarTriagem(escritorio, t.id, {}, advogada)).rejects.toThrow(/Já existe esta tarefa/);
+    expect(await comEscritorio(escritorio, (db) => db.tarefa.count())).toBe(antes);
+
+    const ligada = await aceitarTriagem(escritorio, t.id, {}, advogada, "LIGAR");
+    expect(ligada.tarefaId).not.toBeNull();
+    expect(await comEscritorio(escritorio, (db) => db.tarefa.count())).toBe(antes);
+    const pub = await comEscritorio(escritorio, (db) => db.publicacao.findFirstOrThrow({ where: { id: p.id } }));
+    expect(pub.lida).toBe(true);
   });
 
   it("recusar tira a sugestao da frente sem apagar a publicação", async () => {

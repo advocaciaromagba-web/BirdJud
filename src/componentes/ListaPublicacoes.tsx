@@ -1,5 +1,6 @@
 "use client";
 
+import { publicacaoCasa } from "@/lib/publicacao-no-cadastro";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -40,6 +41,11 @@ export type PublicacaoNaTela = {
   numeroProcesso: string | null;
   numeroFormatado: string | null;
   temProcesso: boolean;
+  processoId: string | null;
+  /** Do cadastro do processo, quando ele ja existe: de quem e. */
+  cliente: { id: string; nome: string } | null;
+  /** Quem esta do outro lado, tirado do processo e das publicacoes dele. */
+  contrarias: string[];
   /** Parece segredo de justica: o processo nao foi cadastrado sozinho. */
   segredo: boolean;
   /** Partes intimadas, como o DJEN informa. */
@@ -81,19 +87,54 @@ export function ListaPublicacoes({
     );
   }
 
+  return <ListaComFiltro publicacoes={publicacoes} equipe={equipe} clientes={clientes} comWhatsapp={comWhatsapp} />;
+}
+
+/** A lista, com o filtro por cliente, parte ou numero do processo. */
+function ListaComFiltro({
+  publicacoes,
+  equipe,
+  clientes,
+  comWhatsapp,
+}: {
+  publicacoes: PublicacaoNaTela[];
+  equipe: PessoaDaEquipe[];
+  clientes: { id: string; nome: string }[];
+  comWhatsapp: boolean;
+}) {
+  const [filtro, setFiltro] = useState("");
+  const visiveis = filtro.trim()
+    ? publicacoes.filter((p) =>
+        publicacaoCasa({ numeroProcesso: p.numeroProcesso, cliente: p.cliente?.nome ?? null, partes: p.partes, contrarias: p.contrarias, orgao: p.orgao, tribunal: p.tribunal }, filtro),
+      )
+    : publicacoes;
   return (
-    <ul className="mt-6 grid gap-4">
-      {publicacoes.map((publicacao, i) => (
-        <Cartao
-          key={publicacao.id}
-          publicacao={publicacao}
-          equipe={equipe}
-          clientes={clientes}
-          comWhatsapp={comWhatsapp}
-          posicao={i}
+    <>
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <label className="sr-only" htmlFor="filtro-de-publicacoes">
+          Filtrar por cliente, parte ou número do processo
+        </label>
+        <input
+          id="filtro-de-publicacoes"
+          type="search"
+          value={filtro}
+          onChange={(e) => setFiltro(e.target.value)}
+          placeholder="Filtrar por cliente, parte ou número do processo"
+          className="campo min-w-0 max-w-md flex-1"
         />
-      ))}
-    </ul>
+        {filtro.trim() ? (
+          <span className="text-sm text-slate-600" role="status">
+            {visiveis.length} de {publicacoes.length} nesta tela
+          </span>
+        ) : null}
+      </div>
+      {visiveis.length === 0 ? <p className="vazio mt-6">Nenhuma publicação desta tela com esse cliente, parte ou número.</p> : null}
+      <ul className="mt-6 grid gap-4">
+        {visiveis.map((publicacao, i) => (
+          <Cartao key={publicacao.id} publicacao={publicacao} equipe={equipe} clientes={clientes} comWhatsapp={comWhatsapp} posicao={i} />
+        ))}
+      </ul>
+    </>
   );
 }
 
@@ -103,8 +144,8 @@ const ROTULO_DA_ESPECIE: Record<string, string> = {
 };
 
 const ROTULO_DO_TIPO: Record<string, string> = {
-  AUDIENCIA: "audiencia",
-  PERICIA: "pericia",
+  AUDIENCIA: "audiência",
+  PERICIA: "perícia",
   COMPROMISSO: "compromisso",
   TAREFA: "tarefa",
 };
@@ -297,6 +338,29 @@ function Cartao({
       </p>
       {publicacao.numeroFormatado && !publicacao.temProcesso ? (
         <CadastrarProcesso publicacaoId={publicacao.id} clientes={clientes} partes={publicacao.partes} />
+      ) : null}
+      {publicacao.temProcesso ? (
+        <p className="esquerda text-sm text-slate-700">
+          {publicacao.cliente ? (
+            <>
+              Cliente:{" "}
+              <a href={`/clientes/${publicacao.cliente.id}`} className="font-semibold hover:underline">
+                {publicacao.cliente.nome}
+              </a>
+            </>
+          ) : (
+            <span className="text-amber-700">Processo cadastrado, ainda sem cliente</span>
+          )}
+          {publicacao.contrarias.length ? <> · Parte contrária: {publicacao.contrarias.join("; ")}</> : null}
+          {publicacao.processoId ? (
+            <>
+              {" · "}
+              <a href={`/processos/${publicacao.processoId}`} className="text-marca hover:underline">
+                abrir o processo
+              </a>
+            </>
+          ) : null}
+        </p>
       ) : null}
       <p className="text-sm text-slate-500">
         {[publicacao.tribunal, publicacao.orgao, publicacao.tipoComunicacao]

@@ -1,3 +1,5 @@
+import { nomesDasPartes } from "@/lib/busca-de-processos";
+import { partesContrarias } from "@/lib/publicacao-no-cadastro";
 import { comEscritorio } from "@/lib/prisma";
 import { rotuloDoPapel } from "@/lib/papeis";
 import { contextoDaPagina } from "@/lib/pagina";
@@ -66,7 +68,11 @@ export default async function PaginaPublicacoes() {
         where: { arquivada: false },
         orderBy: [{ urgente: "desc" }, { dataDisponibilizacao: "desc" }],
         take: 200,
-        include: { triagem: true },
+        include: {
+          triagem: true,
+          // O que o cadastro sabe do processo: de quem e, e quem esta do outro lado.
+          processo: { select: { id: true, partes: true, cliente: { select: { id: true, nome: true } } } },
+        },
       }),
       oabs: await db.oabMonitorada.findMany({ orderBy: { criadoEm: "asc" } }),
       equipe: await db.usuario.findMany({
@@ -108,6 +114,19 @@ export default async function PaginaPublicacoes() {
         avisar: x.avisar,
       }));
 
+  // Partes de TODAS as publicacoes de cada processo: a de hoje pode vir sem
+  // nenhuma (segredo de justica), e a de um mes atras dizia quem era o reu.
+  const idsDeProcesso = [...new Set(dados.publicacoes.map((p) => p.processoId).filter((id): id is string => Boolean(id)))];
+  const anteriores = idsDeProcesso.length
+    ? await comEscritorio(contexto.escritorioId, (db) =>
+        db.publicacao.findMany({ where: { processoId: { in: idsDeProcesso } }, select: { processoId: true, partes: true }, take: 5000 }),
+      )
+    : [];
+  const partesDoProcesso = new Map<string, string[]>();
+  for (const a of anteriores) {
+    if (a.processoId) partesDoProcesso.set(a.processoId, [...(partesDoProcesso.get(a.processoId) ?? []), ...nomesDasPartes(a.partes)]);
+  }
+
   const data = dataBR;
 
   const publicacoes: PublicacaoNaTela[] = dados.publicacoes.map((p) => ({
@@ -117,6 +136,11 @@ export default async function PaginaPublicacoes() {
       ? formatarNumeroProcesso(p.numeroProcesso)
       : null,
     temProcesso: p.processoId !== null,
+    processoId: p.processoId,
+    cliente: p.processo?.cliente ?? null,
+    contrarias: p.processo
+      ? partesContrarias([...nomesDasPartes(p.processo.partes), ...(partesDoProcesso.get(p.processo.id) ?? [])], p.processo.cliente?.nome ?? null)
+      : [],
     segredo: p.segredo,
     partes: (Array.isArray(p.partes) ? (p.partes as { nome: string }[]) : []).map((x) => x.nome).slice(0, 6),
     tribunal: p.tribunal,
