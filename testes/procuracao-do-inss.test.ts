@@ -94,3 +94,17 @@ d("gerar a procuracao do INSS", () => {
     expect(p.texto).toContain("representado(a) por Joana do Prado");
   });
 });
+
+import { procuradorDoInss } from "../src/lib/qualificacao";
+describe("quem e o procurador na procuracao do INSS", () => {
+  const todos = [{ id: "a" }, { id: "b" }, { id: "c" }];
+  it("sai o escolhido na tela; sem escolha, o advogado que esta gerando", () => {
+    expect(procuradorDoInss(todos, "c", "b")).toEqual([{ id: "c" }]);
+    expect(procuradorDoInss(todos, undefined, "b")).toEqual([{ id: "b" }]);
+  });
+  it("quem gera nao e advogado, ou a escolha nao existe: o primeiro da lista, nunca vazio", () => {
+    expect(procuradorDoInss(todos, undefined, "apoio")).toEqual([{ id: "a" }]);
+    expect(procuradorDoInss(todos, "desligado", "apoio")).toEqual([{ id: "a" }]);
+    expect(procuradorDoInss([], "a", "a")).toEqual([]);
+  });
+});

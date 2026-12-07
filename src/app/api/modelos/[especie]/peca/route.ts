@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { comEscritorio } from "@/lib/prisma";
 import { paraCentavos } from "@/lib/dinheiro";
-import { advogadosDaPeca } from "@/lib/qualificacao";
+import { advogadosDaPeca, procuradorDoInss } from "@/lib/qualificacao";
 import { exigirSessao } from "@/lib/sessao";
 import { tratarErro } from "@/lib/respostas";
 import {
@@ -32,6 +32,8 @@ const pedido = z.object({
   // Quais advogados saem nesta peca. Vazio ou ausente: os do cliente; e se o
   // cliente nao tem escolha gravada, todos.
   advogadoIds: z.array(z.string().min(1)).max(50).optional(),
+  // So para a procuracao do INSS, que tem um procurador so.
+  procuradorId: z.string().min(1).max(60).optional(),
   // Guardar a escolha como o padrao deste cliente, para a proxima vez.
   guardarAdvogados: z.boolean().optional(),
   // Em que arquivo a peca sai: PDF para assinar, imprimir ou mandar; DOCX para
@@ -61,7 +63,7 @@ export async function POST(
   { params }: { params: Promise<{ especie: string }> },
 ) {
   try {
-    const { escritorioId, nomeUsuario } = await exigirSessao();
+    const { escritorioId, usuarioId, nomeUsuario } = await exigirSessao();
     const { especie } = await params;
     if (!ehEspecie(especie)) {
       return NextResponse.json({ erro: "Espécie inválida." }, { status: 400 });
@@ -192,7 +194,10 @@ export async function POST(
       corpo.data.advogadoIds && corpo.data.advogadoIds.length > 0
         ? corpo.data.advogadoIds
         : cliente.advogadosIds;
-    const assinam = advogadosDaPeca(advogados, escolhidos);
+    const assinam =
+      especie === "PROCURACAO_INSS"
+        ? procuradorDoInss(advogados, corpo.data.procuradorId, usuarioId)
+        : advogadosDaPeca(advogados, escolhidos);
 
     if (corpo.data.guardarAdvogados && corpo.data.advogadoIds) {
       await comEscritorio(escritorioId, (db) =>

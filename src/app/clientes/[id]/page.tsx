@@ -433,6 +433,7 @@ export default async function FichaCliente({
         clienteId={cliente.id}
         advogados={advogados}
         escolhidosNoCliente={cliente.advogadosIds}
+        voceId={contexto.usuarioId}
         assinaturaLigada={assinaturaLigada}
         whatsappLigado={modulos.includes("WHATSAPP")}
         telefoneDoCliente={cliente.telefone}

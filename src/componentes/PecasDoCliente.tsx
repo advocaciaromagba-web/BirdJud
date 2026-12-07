@@ -98,6 +98,7 @@ export function PecasDoCliente({
   clienteId,
   advogados,
   escolhidosNoCliente,
+  voceId = null,
   assinaturaLigada = false,
   whatsappLigado = false,
   telefoneDoCliente = null,
@@ -112,6 +113,8 @@ export function PecasDoCliente({
   advogados: AdvogadoEscolhivel[];
   /** A escolha gravada neste cliente. Vazio = todos. */
   escolhidosNoCliente: string[];
+  /** Quem esta com a tela aberta: e o procurador sugerido na procuracao do INSS. */
+  voceId?: string | null;
   /** Modulo contratado E Autentique conectado. */
   assinaturaLigada?: boolean;
   /** Modulo de WhatsApp contratado. */
@@ -143,6 +146,10 @@ export function PecasDoCliente({
   // comeca. Marcar os dez para dizer "todos" seria trabalho sem ganho.
   const [quemAssina, setQuemAssina] = useState<Set<string>>(
     new Set(escolhidosNoCliente),
+  );
+  // Procuracao do INSS: um procurador so. Comeca em quem esta gerando.
+  const [procurador, setProcurador] = useState<string>(
+    advogados.find((a) => a.id === voceId)?.id ?? advogados[0]?.id ?? "",
   );
   const [enviados, setEnviados] = useState<EnvioNaTela[]>(envios);
   const [enviando, setEnviando] = useState<string | null>(null);
@@ -228,6 +235,7 @@ export function PecasDoCliente({
       acao: opcoes.acao ?? null,
       formato: opcoes.formato,
       advogadoIds: [...quemAssina],
+          procuradorId: procurador || undefined,
       // Gravar a escolha so quando a peca sai de verdade, nao na conferencia.
       guardarAdvogados: opcoes.guardar && quemAssina.size > 0,
       ...(especie === "RECIBO"
@@ -392,6 +400,7 @@ export function PecasDoCliente({
           clienteId,
           acao: c.acao,
           advogadoIds: [...quemAssina],
+          procuradorId: procurador || undefined,
           quemAssina: assinam[c.chave] ?? ASSINA_POR_PADRAO[c.especie as keyof typeof ASSINA_POR_PADRAO],
           mesmoAssim,
         }),
@@ -436,6 +445,7 @@ export function PecasDoCliente({
           clienteId,
           acao: c.acao,
           advogadoIds: [...quemAssina],
+          procuradorId: procurador || undefined,
           ...(c.especie === "RECIBO"
             ? {
                 reciboValor: recibo.valor || null,
@@ -660,6 +670,32 @@ export function PecasDoCliente({
           baixe o .docx e exporte do Word.
         </p>
       </div>
+
+      {advogados.length > 1 && escolhidas.some((e) => e.especie === "PROCURACAO_INSS") ? (
+        <div className="mt-3 rounded border border-slate-200 p-3">
+          <label className="text-sm font-medium" htmlFor="procurador-inss">
+            Procurador na procuração do INSS
+          </label>
+          <p className="mt-1 text-xs text-slate-600">
+            O formulário do INSS tem um procurador só. Sai você, se for
+            advogado; troque aqui se for outro. Os dados vêm do cadastro em
+            Equipe.
+          </p>
+          <select
+            id="procurador-inss"
+            className="campo mt-2"
+            value={procurador}
+            onChange={(e) => setProcurador(e.target.value)}
+          >
+            {advogados.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.nome}
+                {a.oab ? ` — ${a.oab}` : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
 
       {advogados.length > 1 ? (
         <div className="mt-3 rounded border border-slate-200 p-3">

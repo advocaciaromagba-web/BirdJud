@@ -515,7 +515,7 @@ export const SECOES: Secao[] = [
     ],
     dicas: [
       "Os textos saem dos modelos do escritório (ver Modelos). Procuração sai uma por ação, com o objeto de cada uma.",
-      "A “Procuração do INSS” segue o formulário do próprio instituto, com o Termo de Responsabilidade em folha separada: o cliente assina a procuração e o advogado assina o termo. Ela não sai com campo em branco — o sistema diz o que falta e onde preencher (os dados do advogado ficam em Equipe, “Editar”).",
+      "A “Procuração do INSS” segue o formulário do próprio instituto, com o Termo de Responsabilidade em folha separada: o cliente assina a procuração e o advogado assina o termo. Ela não sai com campo em branco — o sistema diz o que falta e onde preencher (os dados do advogado ficam em Equipe, “Editar”). O procurador é o advogado que está gerando a peça; em escritório com mais de um advogado, dá para trocar na hora.",
       "No contrato de quem recebe benefício do INSS, escolha em Honorários o tipo “Sobre benefício do INSS”: percentual sobre os atrasados e número de parcelas do benefício, dentro do teto definido pelo administrador.",
     ],
   },

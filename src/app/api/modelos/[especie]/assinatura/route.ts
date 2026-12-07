@@ -2,7 +2,7 @@ import { registrarEntregaPeloContrato } from "@/lib/codigos-do-escritorio";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { comEscritorio } from "@/lib/prisma";
-import { advogadosDaPeca } from "@/lib/qualificacao";
+import { advogadosDaPeca, procuradorDoInss } from "@/lib/qualificacao";
 import { exigirSessao } from "@/lib/sessao";
 import { tratarErro } from "@/lib/respostas";
 import { ehEspecie } from "@/lib/modelos-do-escritorio";
@@ -18,6 +18,8 @@ const pedido = z.object({
   contratoId: z.string().min(1).nullish(),
   processoId: z.string().min(1).nullish(),
   advogadoIds: z.array(z.string().min(1)).max(50).optional(),
+  // So para a procuracao do INSS, que tem um procurador so.
+  procuradorId: z.string().min(1).max(60).optional(),
   quemAssina: z.enum(["CLIENTE", "ESCRITORIO", "AMBOS"]).optional(),
   mensagem: z.string().max(1000).nullish(),
   /** Confirmacao de reenvio. Cada envio custa ao escritorio. */
@@ -116,7 +118,10 @@ export async function POST(
       corpo.data.advogadoIds && corpo.data.advogadoIds.length > 0
         ? corpo.data.advogadoIds
         : cliente.advogadosIds;
-    const assinam = advogadosDaPeca(advogados, escolhidos);
+    const assinam =
+      especie === "PROCURACAO_INSS"
+        ? procuradorDoInss(advogados, corpo.data.procuradorId, usuarioId)
+        : advogadosDaPeca(advogados, escolhidos);
 
     const envio = await mandarAssinar(
       escritorioId,

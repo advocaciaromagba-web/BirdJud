@@ -224,3 +224,17 @@ export function advogadosDaPeca<T extends { id: string }>(
   const filtrados = todos.filter((a) => querem.has(a.id));
   return filtrados.length > 0 ? filtrados : todos;
 }
+
+/**
+ * O formulario do INSS tem UM procurador. Sai quem foi escolhido na tela; sem
+ * escolha, o advogado que esta gerando a peca; se quem gera nao e advogado
+ * (apoio), o primeiro da lista. Nunca vazio enquanto houver advogado.
+ */
+export function procuradorDoInss<T extends { id: string }>(
+  todos: T[],
+  escolhido: string | null | undefined,
+  quemGera: string | null | undefined,
+): T[] {
+  const p = todos.find((a) => a.id === escolhido) ?? todos.find((a) => a.id === quemGera) ?? todos[0];
+  return p ? [p] : [];
+}

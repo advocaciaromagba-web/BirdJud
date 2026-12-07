@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { comEscritorio } from "@/lib/prisma";
 import { paraCentavos } from "@/lib/dinheiro";
-import { advogadosDaPeca } from "@/lib/qualificacao";
+import { advogadosDaPeca, procuradorDoInss } from "@/lib/qualificacao";
 import { exigirSessao } from "@/lib/sessao";
 import { tratarErro } from "@/lib/respostas";
 import { ehEspecie } from "@/lib/modelos-do-escritorio";
@@ -31,6 +31,8 @@ const pedido = z.object({
   contratoId: z.string().min(1).nullish(),
   processoId: z.string().min(1).nullish(),
   advogadoIds: z.array(z.string().min(1)).max(50).optional(),
+  // So para a procuracao do INSS, que tem um procurador so.
+  procuradorId: z.string().min(1).max(60).optional(),
   reciboValor: z.string().max(20).nullish(),
   reciboReferenteA: z.string().max(200).nullish(),
   reciboForma: z.string().max(40).nullish(),
@@ -129,7 +131,10 @@ export async function POST(
       corpo.data.advogadoIds && corpo.data.advogadoIds.length > 0
         ? corpo.data.advogadoIds
         : cliente.advogadosIds;
-    const assinam = advogadosDaPeca(advogados, escolhidos);
+    const assinam =
+      especie === "PROCURACAO_INSS"
+        ? procuradorDoInss(advogados, corpo.data.procuradorId, usuarioId)
+        : advogadosDaPeca(advogados, escolhidos);
 
     // O recibo precisa de um pagamento. Digitado, vale o digitado; em branco,
     // sai da ultima cobranca paga — o MESMO caminho da tela de gerar a peca.
