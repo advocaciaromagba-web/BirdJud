@@ -372,6 +372,27 @@ const RECIBO: Linha[] = [
   CENTRO("{{advogados.assinaturas}}"),
 ];
 
+/**
+ * O contrato do sistema quando o honorario e sobre o BENEFICIO previdenciario
+ * (parcelas do beneficio concedido mais percentual dos atrasados). So mudam
+ * os itens 1.1 e 1.3: o resto do contrato e o mesmo, para a numeracao das
+ * clausulas continuar igual nos dois.
+ */
+export function contratoSobreBeneficio(): Linha[] {
+  return CONTRATO.map((linha) => {
+    if (linha.texto.startsWith("1.1. ")) {
+      return T("1.1. Os honorários do presente contrato ficam fixados em: {{honorarios.beneficio}}.");
+    }
+    if (linha.texto.startsWith("1.3. ")) {
+      return T(
+        "1.3. Os honorários do item 1.1 dependem da concessão ou do restabelecimento do benefício: " +
+          "não havendo um nem outro, nada será devido a esse título, sem prejuízo do disposto no item 1.2.",
+      );
+    }
+    return linha;
+  });
+}
+
 export const MODELO_PADRAO: Record<Especie, Linha[]> = {
   CONTRATO,
   PROCURACAO,

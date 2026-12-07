@@ -44,6 +44,10 @@ model Escritorio {
   corPrimaria         String?
   corSecundaria       String?
   telefoneAtendimento String?
+  /// Teto do honorario sobre beneficio previdenciario neste escritorio: ate
+  /// quantas parcelas do beneficio e ate que percentual dos atrasados.
+  beneficioParcelasMax     Int @default(4)
+  beneficioPercentualMaxBp Int @default(3000)
   cidade              String?
   /// Implantacao feita pela plataforma: quem montou, quando, e quando a conta
   /// foi entregue ao escritorio (convites enviados). Nulo = o escritorio se
@@ -1293,7 +1297,10 @@ model ContratoDeHonorarios {
   escritorioId       String
   clienteId          String
   processoId         String?
-  tipo               String // VALOR | PERCENTUAL | MISTO
+  tipo               String // VALOR | PERCENTUAL | MISTO | BENEFICIO
+  /// So no tipo BENEFICIO: quantas das primeiras parcelas mensais do beneficio
+  /// concedido cabem ao escritorio. O percentual dos atrasados usa percentualBp.
+  parcelasDoBeneficio Int?
   /// O TOTAL da parte fixa, em centavos.
   valorCentavos      Int?
   /// Quanto desse total e pago a vista, na assinatura. Ver src/lib/honorarios.ts.

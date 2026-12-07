@@ -4,7 +4,7 @@
 // busca o contrato, se pergunta ao plano o que falta e se emite — uma parcela
 // por vez, perto do vencimento.
 import type { ContratoDeHonorarios, Cliente } from "@prisma/client";
-import { comEscritorio, semEscritorio } from "./prisma";
+import { comEscritorio, prismaPlataforma, semEscritorio } from "./prisma";
 import { emitirCobranca, PedidoInvalido, type Forma } from "./cobrancas";
 import { moduloAtivo } from "./modulos";
 import {
@@ -17,6 +17,9 @@ import {
   type Parcela,
   type Plano,
   vencida,
+  conferirTeto,
+  TETO_PADRAO_DO_BENEFICIO,
+  type TetoDoBeneficio,
 } from "./honorarios";
 
 /** O contrato do banco, do jeito que o modulo puro entende. */
@@ -27,6 +30,7 @@ export function comoContrato(c: ContratoDeHonorarios): Contrato {
     entradaCentavos: c.entradaCentavos,
     percentualBp: c.percentualBp,
     parcelas: c.parcelas,
+    parcelasDoBeneficio: c.parcelasDoBeneficio,
     primeiroVencimento: c.primeiroVencimento
       ? c.primeiroVencimento.toISOString().slice(0, 10)
       : null,
@@ -235,6 +239,8 @@ export type NovoContrato = {
   entradaCentavos?: number | null;
   percentualBp?: number | null;
   parcelas: number;
+  /** So no tipo BENEFICIO. */
+  parcelasDoBeneficio?: number | null;
   primeiroVencimento?: string | null;
   forma: Forma;
   emissaoAutomatica: boolean;
@@ -267,6 +273,7 @@ export async function salvarContrato(
     entradaCentavos: dados.entradaCentavos ?? null,
     percentualBp: dados.percentualBp ?? null,
     parcelas: dados.parcelas,
+    parcelasDoBeneficio: dados.tipo === "BENEFICIO" ? (dados.parcelasDoBeneficio ?? null) : null,
     primeiroVencimento: dados.primeiroVencimento
       ? new Date(`${dados.primeiroVencimento}T00:00:00Z`)
       : null,
@@ -438,7 +445,8 @@ export async function encerrarContrato(
 export async function contratosDeExito(escritorioId: string) {
   const contratos = await comEscritorio(escritorioId, (db) =>
     db.contratoDeHonorarios.findMany({
-      where: { ativo: true, tipo: { in: ["PERCENTUAL", "MISTO"] } },
+      // O honorario sobre o beneficio tambem so vira dinheiro no fim: entra aqui.
+      where: { ativo: true, tipo: { in: ["PERCENTUAL", "MISTO", "BENEFICIO"] } },
       select: { id: true, tipo: true, percentualBp: true, descricao: true, clienteId: true, cliente: { select: { nome: true } } },
       orderBy: { cliente: { nome: "asc" } },
     }),
@@ -451,4 +459,17 @@ export async function contratosDeExito(escritorioId: string) {
     percentual: c.percentualBp ? percentualEmTexto(c.percentualBp) : null,
     descricao: c.descricao,
   }));
+}
+
+/** O teto do honorario sobre beneficio neste escritorio. */
+export async function tetoDoBeneficio(escritorioId: string): Promise<TetoDoBeneficio> {
+  const e = await prismaPlataforma().escritorio.findUnique({ where: { id: escritorioId }, select: { beneficioParcelasMax: true, beneficioPercentualMaxBp: true } });
+  return e ? { parcelas: e.beneficioParcelasMax, percentualBp: e.beneficioPercentualMaxBp } : TETO_PADRAO_DO_BENEFICIO;
+}
+
+/** So o administrador muda. Contratos ja gravados nao sao tocados: o teto vale dali em diante. */
+export async function definirTetoDoBeneficio(escritorioId: string, teto: TetoDoBeneficio): Promise<void> {
+  const problema = conferirTeto(teto);
+  if (problema) throw new PedidoInvalido(problema);
+  await prismaPlataforma().escritorio.update({ where: { id: escritorioId }, data: { beneficioParcelasMax: teto.parcelas, beneficioPercentualMaxBp: teto.percentualBp } });
 }

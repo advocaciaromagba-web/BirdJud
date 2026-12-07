@@ -12,7 +12,7 @@ import { emReais, porExtenso } from "./dinheiro";
 import { formatarDocumento } from "./documentos";
 import { enderecoEmLinha, ehPessoaJuridica, qualificacao } from "./representantes";
 import { clausulaDoMenor, porQuem, problemaDoMenor } from "./menor";
-import { comoSeContrata, percentualEmTexto, planoDoContrato } from "./honorarios";
+import { clausulaDoBeneficio, conferirBeneficio, comoSeContrata, percentualEmTexto, planoDoContrato, type TipoDeHonorario } from "./honorarios";
 import {
   cidadeEData,
   enderecoEmLinha as enderecoDaSede,
@@ -42,7 +42,8 @@ import {
   type Especie,
 } from "./modelos";
 import { montarPdf } from "./pdf";
-import { MODELO_PADRAO, nomeDoArquivoPadrao } from "./modelos-padrao";
+import { contratoSobreBeneficio, MODELO_PADRAO, nomeDoArquivoPadrao } from "./modelos-padrao";
+import { tetoDoBeneficio } from "./honorarios-do-escritorio";
 
 export { DocxInvalido };
 
@@ -225,6 +226,8 @@ export async function arquivoDoModelo(
   escritorioId: string,
   especie: Especie,
   qual: QualModelo = "VIGENTE",
+  /** O modelo do SISTEMA tem uma versao propria para o honorario sobre beneficio. */
+  sobreBeneficio = false,
 ): Promise<{ conteudo: Buffer; doEscritorio: boolean; nomeDoArquivo: string }> {
   const m =
     qual === "SISTEMA"
@@ -235,7 +238,7 @@ export async function arquivoDoModelo(
   if (qual === "ESCRITORIO" && !m) throw new ModeloNaoEncontrado();
   if (!m || (qual === "VIGENTE" && !m.emUso)) {
     return {
-      conteudo: await montarDocx(MODELO_PADRAO[especie]),
+      conteudo: await montarDocx(especie === "CONTRATO" && sobreBeneficio ? contratoSobreBeneficio() : MODELO_PADRAO[especie]),
       doEscritorio: false,
       nomeDoArquivo: nomeDoArquivoPadrao(especie),
     };
@@ -415,6 +418,7 @@ export type DadosDaPeca = {
     entradaCentavos: number | null;
     percentualBp: number | null;
     parcelas: number;
+    parcelasDoBeneficio?: number | null;
     primeiroVencimento: Date | null;
     descricao: string | null;
     ativo: boolean;
@@ -450,7 +454,8 @@ export function valoresDaPeca(d: DadosDaPeca): Record<string, string | null> {
   // contrato impresso e o boleto tem de dizer o mesmo numero.
   const plano = c
     ? planoDoContrato({
-        tipo: c.tipo as "VALOR" | "PERCENTUAL" | "MISTO",
+        tipo: c.tipo as TipoDeHonorario,
+        parcelasDoBeneficio: c.parcelasDoBeneficio ?? null,
         valorCentavos: c.valorCentavos,
         entradaCentavos: c.entradaCentavos,
         percentualBp: c.percentualBp,
@@ -506,10 +511,13 @@ export function valoresDaPeca(d: DadosDaPeca): Record<string, string | null> {
     "honorarios.descricao": d.acao?.trim() || c?.descricao || null,
     "honorarios.primeiro_vencimento": emDia(c?.primeiroVencimento ?? null),
     "honorarios.entrada": c?.entradaCentavos ? emReais(c.entradaCentavos) : null,
+    "honorarios.beneficio":
+      c?.tipo === "BENEFICIO" && c.parcelasDoBeneficio && c.percentualBp ? clausulaDoBeneficio(c.parcelasDoBeneficio, c.percentualBp) : null,
     "honorarios.forma": c?.forma ? (NOME_DA_FORMA[c.forma] ?? c.forma) : null,
     "honorarios.contratacao": c
       ? comoSeContrata({
-          tipo: c.tipo as "VALOR" | "PERCENTUAL" | "MISTO",
+          tipo: c.tipo as TipoDeHonorario,
+        parcelasDoBeneficio: c.parcelasDoBeneficio ?? null,
           valorCentavos: c.valorCentavos,
           entradaCentavos: c.entradaCentavos,
           percentualBp: c.percentualBp,
@@ -617,7 +625,14 @@ export async function gerarPeca(
       );
     }
   }
-  const { conteudo, doEscritorio } = await arquivoDoModelo(escritorioId, especie);
+  const sobreBeneficio = especie === "CONTRATO" && dados.contrato?.tipo === "BENEFICIO";
+  if (sobreBeneficio) {
+    // A peca nao sai acima do teto do escritorio, mesmo que o contrato tenha
+    // sido gravado antes de o teto baixar.
+    const problema = conferirBeneficio(dados.contrato?.parcelasDoBeneficio, dados.contrato?.percentualBp, await tetoDoBeneficio(escritorioId));
+    if (problema) throw new ModeloRecusado(`Honorário sobre o benefício: ${problema}`);
+  }
+  const { conteudo, doEscritorio } = await arquivoDoModelo(escritorioId, especie, "VIGENTE", sobreBeneficio);
   // O cliente nao assina contrato sem o codigo de atendimento impresso nele.
   const codigo = especie === "CONTRATO" && dados.clienteId ? await garantirCodigo(escritorioId, dados.clienteId) : null;
   const valores = valoresDaPeca({ ...dados, codigoDeAtendimento: codigo });

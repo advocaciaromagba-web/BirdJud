@@ -38,6 +38,7 @@ import {
 import { enviosDoCliente } from "@/lib/assinatura-do-escritorio";
 import { PecasDoCliente } from "@/componentes/PecasDoCliente";
 import { PainelHonorarios } from "@/componentes/PainelHonorarios";
+import { tetoDoBeneficio } from "@/lib/honorarios-do-escritorio";
 import { contratosDoCliente } from "@/lib/honorarios-na-tela";
 
 const COR = {
@@ -422,6 +423,8 @@ export default async function FichaCliente({
             temCobrancas={temCobrancas}
             temFinanceiro={temFinanceiro}
             temNotaFiscal={modulos.includes("NFSE")}
+            tetoDoBeneficio={await tetoDoBeneficio(contexto.escritorioId)}
+            ehAdmin={contexto.papel === "ADMIN"}
           />
         </section>
       ) : null}

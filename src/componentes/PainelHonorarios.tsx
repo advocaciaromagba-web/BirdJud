@@ -50,7 +50,13 @@ export function PainelHonorarios({
   temCobrancas,
   temFinanceiro,
   temNotaFiscal = false,
+  tetoDoBeneficio = { parcelas: 4, percentualBp: 3000 },
+  ehAdmin = false,
 }: {
+  /** O teto do honorario sobre beneficio do INSS neste escritorio. */
+  tetoDoBeneficio?: { parcelas: number; percentualBp: number };
+  /** So o administrador muda o teto. */
+  ehAdmin?: boolean;
   contratos: ContratoNaTela[];
   cliente: ClienteNaTela;
   temConta: boolean;
@@ -68,6 +74,22 @@ export function PainelHonorarios({
   const [aviso, setAviso] = useState<string | null>(null);
   const [tipo, setTipo] = useState("VALOR");
   const [aberto, setAberto] = useState(false);
+  const [mudandoTeto, setMudandoTeto] = useState(false);
+  const tetoEmTexto = String(tetoDoBeneficio.percentualBp / 100).replace(".", ",");
+
+  async function salvarTeto(parcelas: number, percentual: string) {
+    setErro(null);
+    setAgindo("teto");
+    const r = await fetch("/api/honorarios/teto-do-beneficio", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ parcelas, percentual }) }).catch(() => null);
+    setAgindo(null);
+    if (!r?.ok) {
+      const det = await r?.json().catch(() => null);
+      setErro(det?.erro ?? "Não consegui gravar o teto.");
+      return;
+    }
+    setMudandoTeto(false);
+    router.refresh();
+  }
 
   async function salvar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
@@ -85,7 +107,8 @@ export function PainelHonorarios({
         tipo: String(d.get("tipo") ?? "VALOR"),
         valor: String(d.get("valor") ?? ""),
         percentual: String(d.get("percentual") ?? ""),
-        parcelas: Number(d.get("parcelas") ?? 1),
+        parcelas: Number(d.get("parcelas") ?? 1) || 1,
+        parcelasDoBeneficio: d.get("parcelasDoBeneficio") ? Number(d.get("parcelasDoBeneficio")) : null,
         primeiroVencimento: String(d.get("primeiroVencimento") ?? "") || null,
         forma: String(d.get("forma") ?? "BOLETO"),
         emissaoAutomatica: d.get("emissaoAutomatica") === "on",
@@ -175,6 +198,7 @@ export function PainelHonorarios({
                 <option value="VALOR">Valor fixo</option>
                 <option value="PERCENTUAL">Percentual de êxito</option>
                 <option value="MISTO">Entrada + êxito</option>
+                <option value="BENEFICIO">Sobre benefício do INSS</option>
               </select>
             </div>
 
@@ -190,7 +214,74 @@ export function PainelHonorarios({
               </select>
             </div>
 
-            {tipo !== "PERCENTUAL" ? (
+            {tipo === "BENEFICIO" ? (
+              <>
+                <div>
+                  <label htmlFor="h-beneficio" className="rotulo">
+                    Parcelas do benefício
+                  </label>
+                  <input
+                    id="h-beneficio"
+                    name="parcelasDoBeneficio"
+                    type="number"
+                    min={1}
+                    max={tetoDoBeneficio.parcelas}
+                    defaultValue={tetoDoBeneficio.parcelas}
+                    required
+                    className="campo"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="h-perc" className="rotulo">
+                    Sobre os atrasados (%)
+                  </label>
+                  <input id="h-perc" name="percentual" inputMode="decimal" className="campo" defaultValue={tetoEmTexto} required />
+                </div>
+                <div className="md:col-span-2 text-sm text-slate-600">
+                  <p className="esquerda">
+                    As primeiras parcelas mensais do benefício concedido, pagas à medida que o cliente as recebe, mais o percentual sobre os atrasados. Teto deste
+                    escritório: {tetoDoBeneficio.parcelas} parcela(s) e {tetoEmTexto}%. Menos que isso é cortesia; mais, o sistema recusa. Como o valor depende do
+                    benefício, não há parcela fixa: a cobrança é feita quando o INSS pagar.
+                  </p>
+                  {ehAdmin ? (
+                    mudandoTeto ? (
+                      <span className="mt-2 flex flex-wrap items-end gap-2">
+                        <label className="grid gap-1">
+                          Teto de parcelas
+                          <input id="teto-parcelas" type="number" min={1} max={12} defaultValue={tetoDoBeneficio.parcelas} className="campo w-24" />
+                        </label>
+                        <label className="grid gap-1">
+                          Teto dos atrasados (%)
+                          <input id="teto-percentual" inputMode="decimal" defaultValue={tetoEmTexto} className="campo w-24" />
+                        </label>
+                        <button
+                          type="button"
+                          className="botao-secundario"
+                          disabled={agindo === "teto"}
+                          onClick={() =>
+                            salvarTeto(
+                              Number((document.getElementById("teto-parcelas") as HTMLInputElement | null)?.value ?? 0),
+                              (document.getElementById("teto-percentual") as HTMLInputElement | null)?.value ?? "",
+                            )
+                          }
+                        >
+                          {agindo === "teto" ? "Gravando…" : "Gravar o teto"}
+                        </button>
+                        <button type="button" className="botao-discreto" onClick={() => setMudandoTeto(false)}>
+                          Cancelar
+                        </button>
+                      </span>
+                    ) : (
+                      <button type="button" className="mt-1 underline" onClick={() => setMudandoTeto(true)}>
+                        mudar o teto do escritório
+                      </button>
+                    )
+                  ) : null}
+                </div>
+              </>
+            ) : null}
+
+            {tipo !== "PERCENTUAL" && tipo !== "BENEFICIO" ? (
               <>
                 <div>
                   <label htmlFor="h-valor" className="rotulo">
@@ -221,10 +312,10 @@ export function PainelHonorarios({
               </>
             ) : null}
 
-            {tipo !== "VALOR" ? (
+            {tipo !== "VALOR" && tipo !== "BENEFICIO" ? (
               <div>
                 <label htmlFor="h-perc" className="rotulo">
-                  Exito (%)
+                  Êxito (%)
                 </label>
                 <input id="h-perc" name="percentual" inputMode="decimal" className="campo" />
               </div>

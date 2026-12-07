@@ -9,7 +9,7 @@
 // regra sozinha, que e o que se quer de um modulo que decide valor a cobrar.
 
 /** Dinheiro em centavos, sempre. Nenhuma conta de honorario em ponto flutuante. */
-export const TIPOS = ["VALOR", "PERCENTUAL", "MISTO"] as const;
+export const TIPOS = ["VALOR", "PERCENTUAL", "MISTO", "BENEFICIO"] as const;
 export type TipoDeHonorario = (typeof TIPOS)[number];
 
 /** Quantos dias antes do vencimento a parcela seguinte e emitida. */
@@ -34,6 +34,8 @@ export type Contrato = {
   percentualBp: number | null;
   /** Em quantas vezes o que sobra depois da entrada e dividido. */
   parcelas: number;
+  /** So no tipo BENEFICIO: quantas das primeiras parcelas do beneficio concedido. */
+  parcelasDoBeneficio?: number | null;
   /** Dia do primeiro vencimento, "AAAA-MM-DD". */
   primeiroVencimento: string | null;
   descricao: string | null;
@@ -98,6 +100,10 @@ export function planoDoContrato(contrato: Contrato): Plano {
   if (!contrato.ativo) return recusa("O contrato está encerrado.");
   if (contrato.tipo === "PERCENTUAL") {
     return recusa("Honorário só por êxito não tem parcela fixa: a cobrança sai quando a ação terminar.");
+  }
+  if (contrato.tipo === "BENEFICIO") {
+    // O valor depende do beneficio que o INSS conceder: nao ha o que emitir antes.
+    return recusa("Honorário sobre o benefício não tem parcela fixa: a cobrança sai quando o INSS conceder e pagar.");
   }
 
   const total = contrato.valorCentavos ?? 0;
@@ -177,6 +183,11 @@ export function planoDoContrato(contrato: Contrato): Plano {
  * coisa e cobra outra.
  */
 export function comoSeContrata(contrato: Contrato): string {
+  if (contrato.tipo === "BENEFICIO") {
+    const n = contrato.parcelasDoBeneficio ?? 0;
+    const p = contrato.percentualBp ? percentualEmTexto(contrato.percentualBp) : "?";
+    return `${n || "?"} ${n === 1 ? "parcela" : "parcelas"} do benefício + ${p} dos atrasados`;
+  }
   const total = contrato.valorCentavos ?? 0;
   const entrada = contrato.entradaCentavos ?? 0;
   const vezes = Math.max(1, Math.round(contrato.parcelas));
@@ -240,4 +251,69 @@ export function impedimentos(cliente: { nome: string; documento: string | null }
 /** Como o percentual aparece na tela: 3000 -> "30%", 1250 -> "12,5%". */
 export function percentualEmTexto(bp: number): string {
   return `${(bp / 100).toFixed(2).replace(/\.?0+$/, "").replace(".", ",")}%`;
+}
+
+// ---------------------------------------------------------------------------
+// Honorario sobre o beneficio previdenciario (tipo BENEFICIO)
+//
+// As N primeiras parcelas mensais do beneficio concedido (vincendas), pagas a
+// medida que o cliente as recebe, mais um percentual sobre as parcelas
+// vencidas (os atrasados). O TETO e de cada escritorio: combinar menos e
+// cortesia; mais do que o teto, o sistema recusa — na tela, na gravacao e na
+// peca.
+// ---------------------------------------------------------------------------
+
+export type TetoDoBeneficio = { parcelas: number; percentualBp: number };
+
+/** O de uso corrente na advocacia previdenciaria; cada escritorio ajusta o seu. */
+export const TETO_PADRAO_DO_BENEFICIO: TetoDoBeneficio = { parcelas: 4, percentualBp: 3000 };
+
+/** Limites do proprio teto: acima disso e erro de digitacao, nao politica de honorarios. */
+export const TETO_MAXIMO_DO_BENEFICIO: TetoDoBeneficio = { parcelas: 12, percentualBp: 5000 };
+
+/** A mensagem do que esta errado, ou null quando os termos cabem no teto do escritorio. */
+export function conferirBeneficio(parcelas: number | null | undefined, percentualBp: number | null | undefined, teto: TetoDoBeneficio): string | null {
+  if (parcelas == null || !Number.isInteger(parcelas) || parcelas < 1) {
+    return `Informe quantas parcelas do benefício (de 1 a ${teto.parcelas}).`;
+  }
+  if (parcelas > teto.parcelas) {
+    return `No máximo ${teto.parcelas} parcela(s) do benefício neste escritório: menos é cortesia, mais não.`;
+  }
+  if (percentualBp == null || !(percentualBp > 0)) {
+    return `Informe o percentual sobre os atrasados (até ${percentualEmTexto(teto.percentualBp)}).`;
+  }
+  if (percentualBp > teto.percentualBp) {
+    return `No máximo ${percentualEmTexto(teto.percentualBp)} sobre os atrasados neste escritório: menos é cortesia, mais não.`;
+  }
+  return null;
+}
+
+/** O teto que o administrador quer gravar e aceitavel? */
+export function conferirTeto(teto: TetoDoBeneficio): string | null {
+  if (!Number.isInteger(teto.parcelas) || teto.parcelas < 1 || teto.parcelas > TETO_MAXIMO_DO_BENEFICIO.parcelas) {
+    return `O teto de parcelas do benefício vai de 1 a ${TETO_MAXIMO_DO_BENEFICIO.parcelas}.`;
+  }
+  if (!Number.isInteger(teto.percentualBp) || teto.percentualBp < 100 || teto.percentualBp > TETO_MAXIMO_DO_BENEFICIO.percentualBp) {
+    return `O teto do percentual dos atrasados vai de 1% a ${percentualEmTexto(TETO_MAXIMO_DO_BENEFICIO.percentualBp)}.`;
+  }
+  return null;
+}
+
+const POR_EXTENSO = ["", "uma", "duas", "três", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze"];
+
+/**
+ * O que vai escrito no contrato. Uma frase so, para caber no lugar de
+ * `{{honorarios.beneficio}}` em qualquer modelo.
+ */
+export function clausulaDoBeneficio(parcelas: number, percentualBp: number): string {
+  const quantas =
+    parcelas === 1
+      ? "à 1 (uma) primeira parcela mensal"
+      : `às ${parcelas} (${POR_EXTENSO[parcelas] ?? parcelas}) primeiras parcelas mensais`;
+  return (
+    `(a) o valor equivalente ${quantas} do benefício que vier a ser concedido ou restabelecido ao CLIENTE ` +
+    "(parcelas vincendas), devido à medida que o CLIENTE receber cada uma delas; e " +
+    `(b) ${percentualEmTexto(percentualBp)} sobre o proveito econômico bruto das parcelas vencidas ` +
+    "(valores atrasados) que o CLIENTE vier a receber, devidos no momento do recebimento"
+  );
 }

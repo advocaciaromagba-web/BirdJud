@@ -61,6 +61,7 @@ export const CAMPOS: Array<{ chave: string; sobre: string }> = [
   { chave: "honorarios.primeiro_vencimento", sobre: "Data da primeira parcela" },
   { chave: "honorarios.contratacao", sobre: "Como foi contratado: a vista, 3x, entrada mais 3x..." },
   { chave: "honorarios.entrada", sobre: "Valor da entrada, quando há" },
+  { chave: "honorarios.beneficio", sobre: "Honorário sobre benefício do INSS: as parcelas do benefício e o percentual dos atrasados, por extenso" },
   { chave: "honorarios.forma", sobre: "Boleto, Pix, cartão ou o cliente escolhe" },
   { chave: "recibo.valor", sobre: "Valor recebido, para o recibo" },
   { chave: "recibo.valor_por_extenso", sobre: "O mesmo valor escrito por extenso" },

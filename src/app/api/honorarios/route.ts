@@ -5,8 +5,8 @@ import { ModuloNaoContratado, modulosAtivos } from "@/lib/modulos";
 import { tratarErro } from "@/lib/respostas";
 import { paraCentavos } from "@/lib/dinheiro";
 import { FORMAS } from "@/lib/cobrancas";
-import { MAXIMO_DE_PARCELAS, TIPOS } from "@/lib/honorarios";
-import { salvarContrato } from "@/lib/honorarios-do-escritorio";
+import { conferirBeneficio, MAXIMO_DE_PARCELAS, TIPOS } from "@/lib/honorarios";
+import { salvarContrato, tetoDoBeneficio } from "@/lib/honorarios-do-escritorio";
 import { erroDeDominio } from "@/lib/honorarios-respostas";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +22,8 @@ const contrato = z.object({
   // Em por cento, como digitado: "30" ou "12,5".
   percentual: z.string().max(10).nullish(),
   parcelas: z.number().int().min(1).max(MAXIMO_DE_PARCELAS),
+  // So no tipo BENEFICIO: quantas das primeiras parcelas do beneficio concedido.
+  parcelasDoBeneficio: z.number().int().min(1).max(60).nullish(),
   primeiroVencimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
   forma: z.enum(FORMAS),
   emissaoAutomatica: z.boolean(),
@@ -77,13 +79,20 @@ export async function POST(req: Request) {
 
     // O que cada tipo exige. Guardar um contrato pela metade seria guardar um
     // numero que ninguem vai conseguir cobrar depois.
-    if (d.tipo !== "PERCENTUAL" && valorCentavos === null) {
+    const sobreBeneficio = d.tipo === "BENEFICIO";
+    if (sobreBeneficio) {
+      // O teto e do escritorio, e conferido AQUI: a tela avisa, mas quem recusa e o servidor.
+      const problema = conferirBeneficio(d.parcelasDoBeneficio, percentualBp, await tetoDoBeneficio(escritorioId));
+      if (problema) return NextResponse.json({ erro: problema }, { status: 400 });
+    }
+    const semParteFixa = d.tipo === "PERCENTUAL" || sobreBeneficio;
+    if (!semParteFixa && valorCentavos === null) {
       return NextResponse.json({ erro: "Informe o valor dos honorários." }, { status: 400 });
     }
     if (d.tipo !== "VALOR" && percentualBp === null) {
       return NextResponse.json({ erro: "Informe o percentual de êxito." }, { status: 400 });
     }
-    if (d.tipo !== "PERCENTUAL" && !d.primeiroVencimento) {
+    if (!semParteFixa && !d.primeiroVencimento) {
       return NextResponse.json({ erro: "Informe a data do primeiro vencimento." }, { status: 400 });
     }
 
@@ -91,11 +100,13 @@ export async function POST(req: Request) {
       clienteId: d.clienteId,
       processoId: d.processoId ?? null,
       tipo: d.tipo,
-      valorCentavos,
-      entradaCentavos,
+      // O honorario sobre o beneficio nao tem parte fixa: o que veio a mais no formulario nao e gravado.
+      valorCentavos: sobreBeneficio ? null : valorCentavos,
+      entradaCentavos: sobreBeneficio ? null : entradaCentavos,
       percentualBp,
-      parcelas: d.tipo === "PERCENTUAL" ? 1 : d.parcelas,
-      primeiroVencimento: d.primeiroVencimento ?? null,
+      parcelas: semParteFixa ? 1 : d.parcelas,
+      parcelasDoBeneficio: sobreBeneficio ? d.parcelasDoBeneficio : null,
+      primeiroVencimento: sobreBeneficio ? null : (d.primeiroVencimento ?? null),
       forma: d.forma,
       emissaoAutomatica: d.emissaoAutomatica,
       descricao: d.descricao ?? null,
