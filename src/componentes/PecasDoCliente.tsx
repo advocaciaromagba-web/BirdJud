@@ -5,6 +5,7 @@ import { useState } from "react";
 const ESPECIES = [
   { chave: "CONTRATO", rotulo: "Contrato de honorários" },
   { chave: "PROCURACAO", rotulo: "Procuração" },
+  { chave: "PROCURACAO_INSS", rotulo: "Procuração do INSS (formulário do instituto)" },
   { chave: "DECLARACAO", rotulo: "Declaração de hipossuficiência" },
   { chave: "RECIBO", rotulo: "Recibo de pagamento de honorários" },
 ];
@@ -62,6 +63,7 @@ export type EnvioNaTela = {
 const ASSINA_POR_PADRAO: Record<string, "CLIENTE" | "ESCRITORIO" | "AMBOS"> = {
   CONTRATO: "AMBOS",
   PROCURACAO: "CLIENTE",
+  PROCURACAO_INSS: "AMBOS",
   DECLARACAO: "CLIENTE",
   RECIBO: "ESCRITORIO",
 };

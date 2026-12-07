@@ -18,6 +18,11 @@ const edicao = z.object({
   recebeResumo: z.boolean().optional(),
   recebeLembretes: z.boolean().optional(),
   passarPara: z.string().min(1).max(60).nullable().optional(),
+  // A qualificacao do advogado, como vai nas pecas.
+  cpf: z.string().max(20).nullable().optional(),
+  rg: z.string().max(40).nullable().optional(),
+  nacionalidade: z.string().max(60).nullable().optional(),
+  estadoCivil: z.string().max(60).nullable().optional(),
 });
 
 /** Edita uma pessoa da equipe. Regras em equipe.ts (editarPessoa). */

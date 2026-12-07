@@ -15,6 +15,10 @@ type Pessoa = {
   recebeWhatsapp?: boolean;
   recebeResumo?: boolean;
   recebeLembretes?: boolean;
+  cpf?: string | null;
+  rg?: string | null;
+  nacionalidade?: string | null;
+  estadoCivil?: string | null;
   /** Tarefas e compromissos em aberto com a pessoa: e o que muda de mao ao desativar. */
   emAberto?: { tarefas: number; compromissos: number };
 };
@@ -54,6 +58,10 @@ export function EditarUsuario({
     recebeWhatsapp: pessoa.recebeWhatsapp ?? false,
     recebeResumo: pessoa.recebeResumo ?? true,
     recebeLembretes: pessoa.recebeLembretes ?? true,
+    cpf: pessoa.cpf ?? "",
+    rg: pessoa.rg ?? "",
+    nacionalidade: pessoa.nacionalidade ?? "",
+    estadoCivil: pessoa.estadoCivil ?? "",
   });
 
   async function enviar(corpo: Record<string, unknown>) {
@@ -85,6 +93,10 @@ export function EditarUsuario({
       recebeWhatsapp: dados.recebeWhatsapp,
       recebeResumo: dados.recebeResumo,
       recebeLembretes: dados.recebeLembretes,
+      cpf: dados.cpf || null,
+      rg: dados.rg || null,
+      nacionalidade: dados.nacionalidade || null,
+      estadoCivil: dados.estadoCivil || null,
     });
     if (ok) {
       setRecado({ texto: "Dados salvos.", erro: false });
@@ -187,6 +199,25 @@ export function EditarUsuario({
             Telefone (WhatsApp)
             <input value={dados.telefone} onChange={(e) => setDados({ ...dados, telefone: e.target.value })} placeholder="(16) 99999-8888" className="rounded border border-slate-300 px-3 py-2" />
           </label>
+          <fieldset className="grid gap-3 sm:col-span-2 sm:grid-cols-2">
+            <legend className="mb-1 font-medium">Qualificação do advogado (vai na procuração, no contrato e na procuração do INSS)</legend>
+            <label className="grid gap-1">
+              CPF
+              <input value={dados.cpf} onChange={(e) => setDados({ ...dados, cpf: e.target.value })} inputMode="numeric" placeholder="000.000.000-00" className="rounded border border-slate-300 px-3 py-2" />
+            </label>
+            <label className="grid gap-1">
+              RG
+              <input value={dados.rg} onChange={(e) => setDados({ ...dados, rg: e.target.value })} placeholder="00.000.000-0 SSP/UF" className="rounded border border-slate-300 px-3 py-2" />
+            </label>
+            <label className="grid gap-1">
+              Nacionalidade
+              <input value={dados.nacionalidade} onChange={(e) => setDados({ ...dados, nacionalidade: e.target.value })} placeholder="brasileira" className="rounded border border-slate-300 px-3 py-2" />
+            </label>
+            <label className="grid gap-1">
+              Estado civil
+              <input value={dados.estadoCivil} onChange={(e) => setDados({ ...dados, estadoCivil: e.target.value })} placeholder="casada" className="rounded border border-slate-300 px-3 py-2" />
+            </label>
+          </fieldset>
           <fieldset className="grid gap-1 sm:col-span-2">
             <legend className="mb-1 font-medium">Avisos que esta pessoa recebe</legend>
             <label className="flex items-center gap-2">

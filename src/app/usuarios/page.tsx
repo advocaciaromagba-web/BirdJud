@@ -57,6 +57,10 @@ export default async function PaginaUsuarios() {
         recebeWhatsapp: true,
         recebeResumo: true,
         recebeLembretes: true,
+        cpf: true,
+        rg: true,
+        nacionalidade: true,
+        estadoCivil: true,
       },
     }),
   );

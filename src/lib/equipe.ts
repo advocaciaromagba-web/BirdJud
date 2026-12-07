@@ -4,6 +4,7 @@
 // plataforma, quando ela implanta a conta: a vaga da faixa e conferida, a
 // senha nasce impossivel de adivinhar e o unico caminho para dentro e o
 // convite — que a propria pessoa abre e onde escolhe a senha dela.
+import { cpfValido, formatarDocumento } from "./documentos";
 import { passarTrabalho, type TrabalhoEmAberto } from "./desligamento";
 import { randomBytes } from "node:crypto";
 import { comEscritorio, semEscritorio } from "./prisma";
@@ -125,6 +126,14 @@ export type EdicaoDePessoa = {
   recebeWhatsapp?: boolean;
   recebeResumo?: boolean;
   recebeLembretes?: boolean;
+  /**
+   * A qualificacao do advogado, como vai nas pecas (procuracao, contrato,
+   * procuracao do INSS). Vazio apaga; ausente nao toca.
+   */
+  cpf?: string | null;
+  rg?: string | null;
+  nacionalidade?: string | null;
+  estadoCivil?: string | null;
   /** Ao desativar: quem assume as tarefas e os compromissos em aberto. Vazio = quem desativou. */
   passarPara?: string | null;
 };
@@ -173,6 +182,15 @@ export async function editarPessoa(
   if (ativo && advogado && !ocupavaAdvogado) await exigirVagaNaFaixa(escritorioId, true);
   if (ativo && !advogado && !ocupavaApoio) await exigirVagaNaFaixa(escritorioId, false);
 
+  const cpf = dados.cpf === undefined ? undefined : dados.cpf?.trim() || null;
+  if (cpf && !cpfValido(cpf)) throw new EdicaoRecusada("CPF inválido: confira os dígitos.");
+  const qualificacao = {
+    ...(cpf === undefined ? {} : { cpf: cpf ? formatarDocumento(cpf) : null }),
+    ...(dados.rg === undefined ? {} : { rg: dados.rg?.trim() || null }),
+    ...(dados.nacionalidade === undefined ? {} : { nacionalidade: dados.nacionalidade?.trim() || null }),
+    ...(dados.estadoCivil === undefined ? {} : { estadoCivil: dados.estadoCivil?.trim() || null }),
+  };
+
   const oab = dados.oab === undefined ? atual.oab : dados.oab?.trim() || null;
   const telefone = dados.telefone === undefined ? atual.telefone : dados.telefone?.trim() || null;
   const desativando = atual.ativo && !ativo;
@@ -198,6 +216,7 @@ export async function editarPessoa(
         oab,
         telefone,
         ativo,
+        ...qualificacao,
         ...(dados.recebeResumo === undefined ? {} : { recebeResumo: dados.recebeResumo }),
         ...(dados.recebeLembretes === undefined ? {} : { recebeLembretes: dados.recebeLembretes }),
         // Sem telefone nao ha WhatsApp para receber.

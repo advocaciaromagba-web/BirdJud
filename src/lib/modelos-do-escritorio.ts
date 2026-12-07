@@ -50,6 +50,22 @@ export { DocxInvalido };
 /** Teto do modelo. Papel timbrado com imagem passa de 1 MB sem querer. */
 export const TAMANHO_MAXIMO_MB = 5;
 
+/** Procuracao do INSS: cada campo obrigatorio e de onde o escritorio tira o dado. */
+const DE_ONDE_VEM: Record<string, string> = {
+  "cliente.nacionalidade": "a nacionalidade do cliente (está no RG ou na certidão)",
+  "cliente.estado_civil": "o estado civil do cliente (certidão de casamento ou de nascimento)",
+  "outorgante.identidade": "o RG do cliente (peça o documento de identidade)",
+  "cliente.documento": "o CPF do cliente",
+  "outorgante.profissao": "a profissão do cliente (pergunte a ele ou veja a carteira de trabalho)",
+  "cliente.endereco": "o endereço do cliente (peça um comprovante de residência)",
+  "procurador.nome": "um advogado que assine as peças (cadastre em Equipe, com OAB)",
+  "procurador.nacionalidade": "a nacionalidade do advogado (em Equipe, Editar)",
+  "procurador.estado_civil": "o estado civil do advogado (em Equipe, Editar)",
+  "procurador.identidade": "a OAB ou o RG do advogado (em Equipe, Editar)",
+  "procurador.cpf": "o CPF do advogado (em Equipe, Editar)",
+  "procurador.endereco": "o endereço do escritório (em Configurações)",
+};
+
 export class ModeloRecusado extends Error {
   readonly status = 422;
   constructor(motivo: string) {
@@ -469,6 +485,8 @@ export function valoresDaPeca(d: DadosDaPeca): Record<string, string | null> {
     : null;
   const primeira = plano?.emiteSozinho ? plano.parcelas[0] : null;
 
+  const procurador = (d.advogados ?? [])[0] ?? null;
+
   return {
     "cliente.nome": d.cliente.nome,
     "cliente.qualificacao": qualificacaoDoCliente(d.cliente, d.representantes ?? [], hoje),
@@ -482,6 +500,22 @@ export function valoresDaPeca(d: DadosDaPeca): Record<string, string | null> {
     "cliente.nacionalidade": texto(d.cliente.nacionalidade),
     "cliente.estado_civil": texto(d.cliente.estadoCivil),
     "cliente.profissao": texto(d.cliente.profissao),
+    // Procuracao do INSS: os campos do formulario do instituto. As duas
+    // excecoes do menor (sem RG, sem profissao) nao afirmam nada que o
+    // cadastro nao diga.
+    "outorgante.identidade": texto(d.cliente.rg) ?? (d.cliente.menor ? "Certidão de nascimento" : null),
+    "outorgante.profissao": texto(d.cliente.profissao) ?? (d.cliente.menor ? "menor de idade" : null),
+    "outorgante.assinatura":
+      d.cliente.menor && (d.representantes ?? []).length
+        ? `${d.cliente.nome}, representado(a) por ${(d.representantes ?? []).map((r) => r.nome).join(" e ")}`
+        : d.cliente.nome,
+    // O formulario tem UM procurador: o primeiro advogado da peca.
+    "procurador.nome": procurador?.nome ?? null,
+    "procurador.nacionalidade": texto(procurador?.nacionalidade),
+    "procurador.estado_civil": texto(procurador?.estadoCivil),
+    "procurador.identidade": procurador?.oab ? `OAB ${procurador.oab}` : texto(procurador?.rg),
+    "procurador.cpf": procurador?.cpf ? formatarDocumento(procurador.cpf) : null,
+    "procurador.endereco": enderecoDaSede(sedeDe(d.escritorio.enderecos)) || null,
     "representante.qualificacao":
       (d.representantes ?? [])
         .map((r) => qualificacao(comoRepresentante(r), (d.cliente.endereco ?? null) as never))
@@ -632,6 +666,9 @@ export async function gerarPeca(
     const problema = conferirBeneficio(dados.contrato?.parcelasDoBeneficio, dados.contrato?.percentualBp, await tetoDoBeneficio(escritorioId));
     if (problema) throw new ModeloRecusado(`Honorário sobre o benefício: ${problema}`);
   }
+  if (especie === "PROCURACAO_INSS" && ehPessoaJuridica(dados.cliente.documento)) {
+    throw new ModeloRecusado("A procuração do INSS é do segurado ou do dependente: não se aplica a empresa.");
+  }
   const { conteudo, doEscritorio } = await arquivoDoModelo(escritorioId, especie, "VIGENTE", sobreBeneficio);
   // O cliente nao assina contrato sem o codigo de atendimento impresso nele.
   const codigo = especie === "CONTRATO" && dados.clienteId ? await garantirCodigo(escritorioId, dados.clienteId) : null;
@@ -649,6 +686,15 @@ export async function gerarPeca(
     novas[nome] = r.xml;
     r.semValor.forEach((s) => semValor.add(s));
     r.desconhecidos.forEach((d) => desconhecidos.add(d));
+  }
+
+  // A procuracao do INSS nao sai com campo em branco: a agencia devolve, e o
+  // cliente volta para casa. Diz o que falta e de onde tirar.
+  if (especie === "PROCURACAO_INSS") {
+    const faltam = Object.entries(DE_ONDE_VEM).filter(([campo]) => semValor.has(campo));
+    if (faltam.length) {
+      throw new ModeloRecusado(`A procuração do INSS não sai com campo em branco. Falta: ${faltam.map(([, oQue]) => oQue).join("; ")}.`);
+    }
   }
 
   // A folha do codigo entra no fim de TODO contrato, seja o modelo do sistema

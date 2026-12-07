@@ -10,12 +10,13 @@
 /** Como o campo e escrito no modelo: {{cliente.nome}}. */
 const MARCA = /\{\{\s*([a-z0-9_.]+)\s*\}\}/gi;
 
-export const ESPECIES = ["CONTRATO", "PROCURACAO", "DECLARACAO", "RECIBO"] as const;
+export const ESPECIES = ["CONTRATO", "PROCURACAO", "PROCURACAO_INSS", "DECLARACAO", "RECIBO"] as const;
 export type Especie = (typeof ESPECIES)[number];
 
 export const NOME_DA_ESPECIE: Record<Especie, string> = {
   CONTRATO: "Contrato de honorários",
   PROCURACAO: "Procuração",
+  PROCURACAO_INSS: "Procuração do INSS",
   DECLARACAO: "Declaração de hipossuficiência",
   RECIBO: "Recibo de pagamento de honorários",
 };
@@ -41,6 +42,15 @@ export const CAMPOS: Array<{ chave: string; sobre: string }> = [
   { chave: "cliente.profissao", sobre: "Profissão do cliente" },
   { chave: "cliente.codigo_atendimento", sobre: "Código de atendimento do cliente (contra o golpe do falso advogado)" },
   { chave: "representante.qualificacao", sobre: "Quem assina pela pessoa jurídica" },
+  { chave: "outorgante.identidade", sobre: "Procuração do INSS: a identidade do cliente (RG; certidão de nascimento para o menor sem RG)" },
+  { chave: "outorgante.profissao", sobre: "Procuração do INSS: a profissão do cliente (ou “menor de idade”)" },
+  { chave: "outorgante.assinatura", sobre: "Procuração do INSS: quem assina como outorgante (o cliente, ou quem o representa)" },
+  { chave: "procurador.nome", sobre: "Procuração do INSS: nome do advogado que representa o cliente" },
+  { chave: "procurador.nacionalidade", sobre: "Procuração do INSS: nacionalidade do advogado" },
+  { chave: "procurador.estado_civil", sobre: "Procuração do INSS: estado civil do advogado" },
+  { chave: "procurador.identidade", sobre: "Procuração do INSS: a inscrição na OAB (ou o RG) do advogado" },
+  { chave: "procurador.cpf", sobre: "Procuração do INSS: CPF do advogado" },
+  { chave: "procurador.endereco", sobre: "Procuração do INSS: endereço profissional do advogado (a sede do escritório)" },
   { chave: "escritorio.nome", sobre: "Nome do escritório" },
   { chave: "escritorio.qualificacao", sobre: "O escritório por extenso: razão social, CNPJ, registro OAB e sede" },
   { chave: "escritorio.cnpj", sobre: "CNPJ do escritório" },

@@ -50,6 +50,87 @@ const PROCURACAO: Linha[] = [
   ...ASSINA_CLIENTE,
 ];
 
+// A procuracao do INSS segue o formulario do instituto: Anexo XXII da
+// Instrucao Normativa PRES/INSS nº 128, de 28/03/2022, com o Termo de
+// Responsabilidade assinado pelo procurador. O texto e o do formulario; os
+// campos sao preenchidos pelo cadastro. A agencia pede o modelo dela, e a
+// procuracao "ad judicia" do escritorio nao supre.
+//
+// Vai marcada a finalidade de uso corrente do advogado ("requerer beneficios,
+// revisao e interpor recursos"). Receber o beneficio pelo cliente e outra
+// marcacao, com motivo proprio, e fica para o escritorio que precisar ajustar
+// no proprio modelo.
+const CAMPO = (texto: string): Linha => ({ texto });
+const PROCURACAO_INSS: Linha[] = [
+  { texto: "ANEXO XXII", negrito: true, centro: true },
+  { texto: "INSTRUÇÃO NORMATIVA PRES/INSS Nº 128, DE 28 DE MARÇO DE 2022", negrito: true, centro: true, espacoDepois: true },
+  TITULO("PROCURAÇÃO"),
+
+  { texto: "Dados do outorgante (segurado/dependente)", negrito: true },
+  CAMPO("Nome: {{cliente.nome}}"),
+  CAMPO("Nacionalidade: {{cliente.nacionalidade}}     Estado civil: {{cliente.estado_civil}}"),
+  CAMPO("Identidade: {{outorgante.identidade}}     CPF: {{cliente.documento}}     Profissão: {{outorgante.profissao}}"),
+  { texto: "Endereço: {{cliente.endereco}}", espacoDepois: true },
+
+  { texto: "Dados do outorgado (procurador)", negrito: true },
+  CAMPO("Nome: {{procurador.nome}}"),
+  CAMPO("Nacionalidade: {{procurador.nacionalidade}}     Estado civil: {{procurador.estado_civil}}"),
+  CAMPO("Identidade: {{procurador.identidade}}     CPF: {{procurador.cpf}}     Profissão: advogado(a)"),
+  { texto: "Endereço: {{procurador.endereco}}", espacoDepois: true },
+
+  T(
+    "O(A) outorgante nomeia e constitui o(a) outorgado(a) seu bastante procurador a quem " +
+      "confere poderes especiais para representá-lo perante o INSS, bem como usar de todos " +
+      "os meios legais para o fiel cumprimento do presente mandato com os fins específicos de:",
+  ),
+  CAMPO("(   ) cadastro de senha para informações previdenciárias pela internet."),
+  CAMPO("(   ) comprovação de vida junto à rede bancária."),
+  CAMPO("(   ) receber mensalidades de benefícios, receber quantias atrasadas e firmar os respectivos recibos, devido à:"),
+  CAMPO("        (   ) incapacidade do outorgante em se locomover ou ser portador de moléstia contagiosa."),
+  CAMPO("        (   ) ausência (viagem dentro do país ou exterior) pelo período de: ______________."),
+  CAMPO("        (   ) residência no exterior (qual país? ______________)."),
+  CAMPO("( X ) requerer benefícios, revisão e interpor recursos."),
+  { texto: "(   ) requerer: ____________________________________________.", espacoDepois: true },
+
+  CENTRO("{{data.cidade_e_data}}"),
+  BRANCO,
+  CENTRO("_______________________________"),
+  CENTRO("{{outorgante.assinatura}}"),
+  CENTRO("(Assinatura do outorgante)"),
+
+  { texto: "TERMO DE RESPONSABILIDADE", negrito: true, centro: true, espacoDepois: true, novaPagina: true },
+  T(
+    "Pelo presente Termo de Responsabilidade, comprometo-me a comunicar ao INSS qualquer " +
+      "evento que possa anular a presente procuração, no prazo de 30 (trinta) dias, a contar " +
+      "da data em que o evento ocorra. Os eventos a comunicar são: óbito do titular/dependente " +
+      "do benefício ou cessação da representação legal.",
+  ),
+  T(
+    "Estou ciente de que o descumprimento do compromisso ora assumido, além da obrigação à " +
+      "devolução de importâncias recebidas indevidamente, quando for o caso, estarei sujeito " +
+      "às penalidades previstas nos artigos 171 e 299 do Código Penal.",
+  ),
+  T(
+    "Art. 171 - Obter, para si ou para outrem, vantagem ilícita, em prejuízo alheio, induzindo " +
+      "ou mantendo alguém em erro, mediante artifício, ardil, ou qualquer outro meio fraudulento.",
+  ),
+  T(
+    "Art. 299 – Omitir, em documento público ou particular, declaração que devia constar, ou " +
+      "nele inserir ou fazer inserir declaração falsa ou diversa da que devia ser escrita, com o " +
+      "fim de prejudicar direito, criar, obrigação ou alterar a verdade sobre fato juridicamente " +
+      "relevante.",
+  ),
+  T(
+    "Pena - reclusão, de um a cinco anos, e multa, se o documento é público, e reclusão de um " +
+      "a três anos, e multa, se o documento é particular.",
+  ),
+  CENTRO("{{data.cidade_e_data}}"),
+  BRANCO,
+  CENTRO("_______________________________"),
+  CENTRO("{{procurador.nome}}"),
+  CENTRO("(Assinatura do procurador)"),
+];
+
 const DECLARACAO: Linha[] = [
   TITULO("DECLARAÇÃO DE HIPOSSUFICIÊNCIA"),
   T(
@@ -396,6 +477,7 @@ export function contratoSobreBeneficio(): Linha[] {
 export const MODELO_PADRAO: Record<Especie, Linha[]> = {
   CONTRATO,
   PROCURACAO,
+  PROCURACAO_INSS,
   DECLARACAO,
   RECIBO,
 };

@@ -48,6 +48,7 @@ export class NaoDaParaMandar extends Error {
 const O_QUE_FAZER: Record<Especie, string> = {
   CONTRATO: "Leia com atenção e, se estiver de acordo, assine e devolva ao escritório",
   PROCURACAO: "Imprima, assine e devolva ao escritório",
+  PROCURACAO_INSS: "Imprima, assine a primeira folha e devolva ao escritório",
   DECLARACAO: "Imprima, assine e devolva ao escritório",
   RECIBO: "Guarde este recibo",
 };

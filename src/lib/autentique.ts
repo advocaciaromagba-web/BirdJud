@@ -54,6 +54,8 @@ export type Signatario = {
 export const ASSINA_POR_PADRAO: Record<Especie, "CLIENTE" | "ESCRITORIO" | "AMBOS"> = {
   CONTRATO: "AMBOS",
   PROCURACAO: "CLIENTE",
+  // O outorgante assina a procuracao e o procurador, o Termo de Responsabilidade.
+  PROCURACAO_INSS: "AMBOS",
   DECLARACAO: "CLIENTE",
   RECIBO: "ESCRITORIO",
 };
