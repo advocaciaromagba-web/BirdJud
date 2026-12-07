@@ -96,6 +96,9 @@ export function FormularioCriar({
   // Nome repetido nao barra: mostra quem ja existe e pede confirmacao. Ver
   // src/lib/duplicados.ts.
   const [confirmavel, setConfirmavel] = useState<string | null>(null);
+  // O servidor avisou que isto ja existe (compromisso igual na agenda): a
+  // confirmacao, ai, e "criar mesmo assim", e nao a do homonimo.
+  const [jaExiste, setJaExiste] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [aberto, setAberto] = useState(!recolhivel);
   const [valores, setValores] = useState<Record<string, string>>(
@@ -165,7 +168,10 @@ export function FormularioCriar({
     evento.preventDefault();
     setEnviando(true);
     setErro(null);
-    if (!confirmando) setConfirmavel(null);
+    if (!confirmando) {
+      setConfirmavel(null);
+      setJaExiste(false);
+    }
 
     const corpo: Record<string, unknown> = {};
     for (const campo of visiveis) {
@@ -194,7 +200,8 @@ export function FormularioCriar({
       chaveDaCobranca.current ??= crypto.randomUUID();
       corpo.chaveOperacao = chaveDaCobranca.current;
     }
-    if (confirmando) corpo.confirmarHomonimo = true;
+    if (confirmando && jaExiste) corpo.mesmoAssim = true;
+    else if (confirmando) corpo.confirmarHomonimo = true;
     if (fixos) Object.assign(corpo, fixos);
 
     const resposta = await fetch(rota, {
@@ -208,6 +215,7 @@ export function FormularioCriar({
       chaveDaCobranca.current = null;
       setValores({});
       setConfirmavel(null);
+      setJaExiste(false);
       if (recolhivel) setAberto(false);
       router.refresh();
       aoConcluir?.();
@@ -217,7 +225,8 @@ export function FormularioCriar({
     setErro(json.erro ?? "Não foi possível gravar.");
     // So da para confirmar o que o servidor disse que da: documento igual e a
     // mesma pessoa, e isso nao se confirma, se corrige.
-    setConfirmavel(json.podeConfirmar ? (json.erro ?? "") : null);
+    setJaExiste(Boolean(json.duplicada));
+    setConfirmavel(json.podeConfirmar || json.duplicada ? (json.erro ?? "") : null);
   }
 
   if (!aberto) {
@@ -428,7 +437,7 @@ export function FormularioCriar({
               }
               className="botao-secundario"
             >
-              E outra pessoa, cadastrar assim mesmo
+              {jaExiste ? "Criar mesmo assim" : "É outra pessoa, cadastrar assim mesmo"}
             </button>
           ) : null}
           {recolhivel || aoCancelar ? (

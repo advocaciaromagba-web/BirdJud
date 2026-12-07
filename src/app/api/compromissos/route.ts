@@ -1,3 +1,4 @@
+import { acharCompromissoIgual } from "@/lib/duplicidade-do-escritorio";
 import { linkParaGravar } from "@/lib/link-da-sala";
 import { avisarMudancaNaAgenda } from "@/lib/netlead";
 import { NextResponse } from "next/server";
@@ -36,6 +37,8 @@ const novoCompromisso = z.object({
   observacoes: z.string().max(2000).optional(),
   /** Quem no escritorio fica com isto. Vazio = e de todos, como sempre foi. */
   responsavelId: z.string().min(1).optional().or(z.literal("")),
+  /** A pessoa viu o aviso de que ja existe um igual e quer criar assim mesmo. */
+  mesmoAssim: z.boolean().optional(),
 });
 
 export async function GET() {
@@ -74,9 +77,21 @@ export async function POST(req: Request) {
     const falta = faltaParaGravar(corpo.data);
     if (falta) return NextResponse.json({ erro: falta }, { status: 400 });
 
-    const { clienteNovo, responsavelId, ...brutos } = corpo.data;
+    const { clienteNovo, responsavelId, mesmoAssim, ...brutos } = corpo.data;
     // O link da sala e colado a mao: grava ja limpo (link-da-sala.ts).
     const campos = { ...brutos, ...(brutos.link !== undefined ? { link: linkParaGravar(brutos.link) } : {}) };
+
+    // Antes de gravar (e de cadastrar cliente novo): ja esta na agenda?
+    if (!mesmoAssim) {
+      const igual = await acharCompromissoIgual(escritorioId, {
+        titulo: campos.titulo,
+        tipo: campos.tipo,
+        inicio,
+        processoId: campos.processoId || null,
+        clienteId: campos.clienteId || null,
+      });
+      if (igual) return NextResponse.json(igual.corpo(), { status: igual.status });
+    }
 
     const resultado = await comEscritorio(escritorioId, async (db) => {
       if (campos.processoId) {

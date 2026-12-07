@@ -1,3 +1,4 @@
+import { JaExiste } from "@/lib/duplicidade-do-escritorio";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { exigirSessao } from "@/lib/sessao";
@@ -18,6 +19,8 @@ const pedido = z.object({
   quando: z.string().min(10).max(40).nullish(),
   titulo: z.string().max(200).nullish(),
   responsavelId: z.string().min(1).nullish(),
+  /** Resposta ao aviso de que o ato ja existe: ligar ao que existe ou criar outro. */
+  seJaExiste: z.enum(["LIGAR", "CRIAR"]).optional(),
 });
 
 /**
@@ -49,9 +52,10 @@ export async function POST(
       quando: corpo.data.quando,
       titulo: corpo.data.titulo,
       responsavelId: corpo.data.responsavelId,
-    }, usuarioId);
+    }, usuarioId, corpo.data.seJaExiste ?? "PERGUNTAR");
     return NextResponse.json({ aceite }, { status: 201 });
   } catch (erro) {
+    if (erro instanceof JaExiste) return NextResponse.json(erro.corpo(), { status: erro.status });
     if (
       erro instanceof TriagemNaoEncontrada ||
       erro instanceof SemDataParaAgendar ||

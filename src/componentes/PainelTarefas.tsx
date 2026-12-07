@@ -170,6 +170,13 @@ export function PainelTarefas({
     });
     if (!r.ok) {
       const dados = await r.json().catch(() => ({}));
+      // Ja existe uma tarefa igual: a pessoa decide, sabendo qual e.
+      if (r.status === 409 && dados.duplicada && corpo && typeof corpo === "object") {
+        if (window.confirm(`${dados.erro}\n\nCriar outra mesmo assim?`)) {
+          return chamar(url, metodo, { ...(corpo as Record<string, unknown>), mesmoAssim: true });
+        }
+        throw new Error(`${dados.erro} Nada foi criado.`);
+      }
       throw new Error(dados.erro ?? "Não deu certo. Tente de novo.");
     }
     return r.json();

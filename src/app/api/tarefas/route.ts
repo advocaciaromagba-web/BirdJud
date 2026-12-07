@@ -3,7 +3,8 @@ import { z } from "zod";
 import { exigirSessao } from "@/lib/sessao";
 import { tratarErro } from "@/lib/respostas";
 import { PRIORIDADES } from "@/lib/tarefas";
-import { criarTarefa } from "@/lib/tarefas-do-escritorio";
+import { criarTarefa, processoDoNumero } from "@/lib/tarefas-do-escritorio";
+import { acharTarefaIgual } from "@/lib/duplicidade-do-escritorio";
 import { recusaDeTarefa } from "@/lib/natureza";
 import { avisarTarefaDesignada } from "@/lib/avisos";
 import { enfileirar } from "@/lib/fila";
@@ -25,6 +26,8 @@ const corpo = z.object({
   clienteId: z.string().trim().optional().nullable(),
   numeroProcesso: z.string().trim().max(40).optional().nullable(),
   meta: z.boolean().optional(),
+  /** A pessoa viu o aviso de que ja existe uma igual e quer criar assim mesmo. */
+  mesmoAssim: z.boolean().optional(),
 });
 
 export async function POST(req: Request) {
@@ -41,6 +44,17 @@ export async function POST(req: Request) {
     if (recusa) return NextResponse.json({ erro: recusa }, { status: 400 });
     const prazoFatal = fimDoDia(dados.prazoFatal);
     if (prazoFatal === undefined) return NextResponse.json({ erro: "Prazo fatal inválido." }, { status: 400 });
+
+    if (!dados.meta && !dados.mesmoAssim) {
+      const igual = await acharTarefaIgual(escritorioId, {
+        titulo: dados.titulo,
+        vencimento: quando,
+        numeroProcesso: dados.numeroProcesso ?? null,
+        processoId: await processoDoNumero(escritorioId, dados.numeroProcesso),
+        responsavelId: dados.responsavelId,
+      });
+      if (igual) return NextResponse.json(igual.corpo(), { status: igual.status });
+    }
 
     const tarefa = await criarTarefa(
       escritorioId,

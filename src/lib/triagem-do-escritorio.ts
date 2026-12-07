@@ -12,6 +12,7 @@
 // Nunca o contrario. Prazo errado e a unica coisa neste sistema cujo erro nao
 // tem conserto depois, e modelo de linguagem contando dia util com feriado
 // municipal no meio e exatamente o tipo de conta que parece certa e nao e.
+import { acharCompromissoIgual, acharTarefaIgual } from "./duplicidade-do-escritorio";
 import { avisarMudancaNaAgenda } from "./netlead";
 import { criarTarefa } from "./tarefas-do-escritorio";
 import { fimDoDia } from "./tarefas";
@@ -408,6 +409,12 @@ export async function aceitarTriagem(
   } = {},
   /** Quem aceitou: fica com a tarefa quando ninguem foi escolhido. */
   quemAceitou: string | null = null,
+  /**
+   * O ato ja existe (outra publicacao do mesmo despacho, ou lancado a mao):
+   * PERGUNTAR devolve o que existe (JaExiste), LIGAR da a publicacao por
+   * tratada e a liga ao que existe, CRIAR cria outro assim mesmo.
+   */
+  seJaExiste: "PERGUNTAR" | "LIGAR" | "CRIAR" = "PERGUNTAR",
 ): Promise<Aceite> {
   const t = await comEscritorio(escritorioId, (db) =>
     db.triagemDePublicacao.findFirst({
@@ -465,6 +472,36 @@ export async function aceitarTriagem(
   const ehTarefa = t.especie === "TAREFA" || t.tipo === "TAREFA";
   let compromissoId: string | null = null;
   let tarefaId: string | null = null;
+
+  if (seJaExiste !== "CRIAR") {
+    const igual = ehTarefa
+      ? await acharTarefaIgual(escritorioId, {
+          titulo,
+          vencimento: quando,
+          numeroProcesso: t.publicacao.numeroProcesso,
+          processoId: processo?.id ?? null,
+          responsavelId: ajustes.responsavelId || quemAceitou || "",
+        })
+      : await acharCompromissoIgual(escritorioId, {
+          titulo,
+          tipo: ehTipoDaAgenda(t.tipo) ? t.tipo : "COMPROMISSO",
+          inicio: quando,
+          processoId: processo?.id ?? null,
+          clienteId: processo?.clienteId ?? null,
+        });
+    if (igual && seJaExiste === "PERGUNTAR") throw igual;
+    // LIGAR so vale para o que e o MESMO ato; audiencia em outra data nao se
+    // liga sozinha, porque pode ser a segunda audiencia do processo.
+    if (igual && igual.duplicada.relacao === "MESMO") {
+      const ligado = igual.duplicada.especie === "TAREFA" ? { tarefaId: igual.duplicada.id, compromissoId: null } : { tarefaId: null, compromissoId: igual.duplicada.id };
+      await comEscritorio(escritorioId, async (db) => {
+        await db.triagemDePublicacao.update({ where: { id: t.id }, data: { ...ligado, aceitaEm: new Date() } });
+        await db.publicacao.updateMany({ where: { id: t.publicacaoId }, data: { lida: true } });
+      });
+      return { ...ligado, quando };
+    }
+    if (igual) throw igual;
+  }
 
   if (ehTarefa) {
     const responsavelId = ajustes.responsavelId || quemAceitou;

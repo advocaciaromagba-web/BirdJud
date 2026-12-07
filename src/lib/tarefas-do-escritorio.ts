@@ -36,7 +36,7 @@ export type DadosDaTarefa = {
  * cadastrado e cadastrado depois, e perder o vinculo seria pior que guardar
  * um texto solto.
  */
-async function processoDoNumero(
+export async function processoDoNumero(
   escritorioId: string,
   numero?: string | null,
 ): Promise<string | null> {

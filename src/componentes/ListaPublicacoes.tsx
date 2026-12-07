@@ -138,6 +138,7 @@ function Cartao({
   const [lendo, setLendo] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [jaExiste, setJaExiste] = useState<{ texto: string; mesmo: boolean } | null>(null);
 
   const t = publicacao.triagem;
   // Peca, manifestacao, recurso: vira TAREFA. Audiencia, pericia: AGENDA.
@@ -202,10 +203,11 @@ function Cartao({
     router.refresh();
   }
 
-  async function decidir(acao: "ACEITAR" | "RECUSAR") {
+  async function decidir(acao: "ACEITAR" | "RECUSAR", seJaExiste?: "LIGAR" | "CRIAR") {
     if (!t) return;
     setOcupado(true);
     setErro(null);
+    setJaExiste(null);
     const resposta = await fetch(`/api/triagens/${t.id}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -214,15 +216,24 @@ function Cartao({
         quando: quando || null,
         titulo: titulo || null,
         responsavelId: responsavelId || null,
+        ...(seJaExiste ? { seJaExiste } : {}),
       }),
     });
     const json = await resposta.json().catch(() => ({}));
     setOcupado(false);
+    // O ato ja existe (outra publicacao do mesmo despacho, ou lancado a mao):
+    // a pessoa escolhe entre ligar esta publicacao ao que existe e criar outro.
+    if (resposta.status === 409 && json.duplicada) {
+      setJaExiste({ texto: json.erro ?? "Isto já existe.", mesmo: json.duplicada.relacao === "MESMO" });
+      return;
+    }
     if (!resposta.ok) {
       setErro(json.erro ?? "Não consegui gravar.");
       return;
     }
-    if (acao === "ACEITAR") {
+    if (acao === "ACEITAR" && seJaExiste === "LIGAR") {
+      setAviso("Publicação tratada e ligada ao que já existia. Nada foi criado em dobro.");
+    } else if (acao === "ACEITAR") {
       setAviso(
         json.aceite?.tarefaId
           ? "Tarefa criada, com a entrega e o prazo fatal. Está em Tarefas."
@@ -501,6 +512,24 @@ function Cartao({
       ) : null}
 
       {erro ? <p className="mt-2 text-sm text-red-700">{erro}</p> : null}
+      {jaExiste ? (
+        <div role="alert" className="mt-2 rounded border border-amber-300 bg-amber-50 p-3 text-sm esquerda">
+          <p className="esquerda font-medium text-amber-900">{jaExiste.texto}</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {jaExiste.mesmo ? (
+              <button type="button" className="botao-principal" disabled={ocupado} onClick={() => decidir("ACEITAR", "LIGAR")}>
+                É o mesmo: só marcar esta publicação como tratada
+              </button>
+            ) : null}
+            <button type="button" className="botao-discreto" disabled={ocupado} onClick={() => decidir("ACEITAR", "CRIAR")}>
+              Criar mesmo assim
+            </button>
+            <button type="button" className="botao-discreto" disabled={ocupado} onClick={() => setJaExiste(null)}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      ) : null}
       {aviso ? <p className="mt-2 text-sm text-emerald-700">{aviso}</p> : null}
 
       <div className="mt-3 flex flex-wrap gap-2 text-sm">
