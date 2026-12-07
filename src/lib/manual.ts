@@ -513,7 +513,11 @@ export const SECOES: Secao[] = [
         ],
       },
     ],
-    dicas: ["Os textos saem dos modelos do escritório (ver Modelos). Procuração sai uma por ação, com o objeto de cada uma."],
+    dicas: [
+      "Os textos saem dos modelos do escritório (ver Modelos). Procuração sai uma por ação, com o objeto de cada uma.",
+      "A “Procuração do INSS” segue o formulário do próprio instituto, com o Termo de Responsabilidade em folha separada: o cliente assina a procuração e o advogado assina o termo. Ela não sai com campo em branco — o sistema diz o que falta e onde preencher (os dados do advogado ficam em Equipe, “Editar”).",
+      "No contrato de quem recebe benefício do INSS, escolha em Honorários o tipo “Sobre benefício do INSS”: percentual sobre os atrasados e número de parcelas do benefício, dentro do teto definido pelo administrador.",
+    ],
   },
   {
     id: "entrevistas",
@@ -806,6 +810,14 @@ export const SECOES: Secao[] = [
           "Clique em “Editar” na pessoa.",
           "Marque as áreas que ela pode abrir (Agenda, Clientes, Cobranças, Financeiro…). Em Cobranças, dá para separar emitir, dar baixa e desfazer.",
           "Salve. O menu dela muda na hora.",
+        ],
+      },
+      {
+        titulo: "Desativar quem saiu",
+        etapas: [
+          "Clique em “Editar” na pessoa e desmarque “Ativo”.",
+          "Se ela tiver tarefas em aberto ou compromissos marcados, o sistema mostra quantos são e pede quem assume.",
+          "Confirme. Nada é apagado: o trabalho em aberto passa para a pessoa escolhida e o histórico continua no nome de quem fez.",
         ],
       },
     ],

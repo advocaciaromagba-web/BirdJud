@@ -14,7 +14,7 @@ novo e como trazer isso para ca do jeito certo.
 | O que | Valor |
 |---|---|
 | Repositorio da Roma | `advocaciaromagba-web/sistema-advocacia-roma`, ramo `main` |
-| Ultimo commit revisado | `6b859abccffda98a756cef3be5f5c54771a847ce` (01/12/2026, "Entrevistas: ligar entrevista sem cadastro ao cliente para gerar o prompt") |
+| Ultimo commit revisado | `b84bb7aed799a48fc4e165642582e17a4e09b951` (07/12/2026, honorario sobre beneficio do INSS) |
 | Revisado em | 07/12/2026 |
 | Ainda por revisar | nada: tudo ate o commit acima foi trazido ou esta em "Nao trazido, de proposito" |
 
@@ -142,6 +142,9 @@ Para cada commit da lista, decidir uma de tres coisas:
 | Pedir documentos ao cliente por link e QR Code (`80313fb`) | migracao 85 (`PedidoDeDocumentos`, `Arquivo.pedidoId`/`itemDoPedido`), `src/lib/documentos-por-acao.ts` (catalogo, puro), `src/lib/pedido-de-documentos.ts`, `src/lib/arquivo-recebido.ts` (conferencia pelo conteudo), rotas `/api/pedidos-de-documentos/*` e publicas `/api/publico/pedidos/[token]/*`, pagina `/enviar/[token]`, `PedirDocumentos.tsx` em Clientes. Diferencas daqui: os arquivos vao para o modulo Arquivos (nao OneDrive), o link vale so no subdominio do escritorio que o criou, e o catalogo tem as acoes de qualquer escritorio (trabalhista, rural, previdenciario, familia, consumidor, civel, outra). Pede o modulo Arquivos |
 | Cadastro automatico pelos documentos pessoais do pedido (`8d80b21`) | `src/lib/cadastro-pelo-pedido-regras.ts` (as travas, puras), `src/lib/cadastro-pelo-pedido.ts`, trabalho `CADASTRO_DO_PEDIDO` (modulo IA), conferencia a um clique (`PATCH /api/pedidos-de-documentos/[id]`) |
 | Historico de saude da plataforma (`1959a51`, `93e4a0e`) | migracao 86 (`AmostraDeSaude`, so plano de controle), `src/lib/saude-historico.ts` (puro), `src/lib/saude-amostra.ts`, amostra a cada 15 min no `scripts/trabalhador.ts`, secao "Historico de saude" em `/plataforma/escalabilidade`. O limite do disco aqui ja vinha das variaveis `LIMITE_DO_VOLUME_*`; a correcao do "corte de 100s" nao se aplica (o painel daqui nao tem esse cartao) |
+| Desligar alguem da equipe sem deixar trabalho orfao (`c044ad9`) | `src/lib/desligamento.ts`, `editarPessoa` com `passarPara`, confirmacao em `EditarUsuario.tsx`. Diferenca daqui, por decisao do dono em 07/12/2026: as tarefas em aberto e os compromissos de hoje em diante sao PASSADOS para quem assume, nao excluidos; o concluido e o passado ficam como estao |
+| Procuracao do INSS no formulario do instituto (`2bc0a7c`) | especie `PROCURACAO_INSS`, texto do Anexo XXII da IN PRES/INSS 128/2022 com o Termo de Responsabilidade em folha propria (`src/lib/modelos-padrao.ts`), campos `outorgante.*` e `procurador.*`, trava de campo em branco em `gerarPeca` dizendo de onde tirar o dado; assinatura do cliente e do advogado. Veio junto a tela que faltava para a qualificacao do advogado (CPF, RG, nacionalidade, estado civil) em Equipe. So a finalidade "requerer beneficios, revisao e interpor recursos" sai marcada |
+| Honorario sobre beneficio do INSS (`b84bb7a`) | migracao 87 (`ContratoDeHonorarios.parcelasDoBeneficio`, teto por escritorio em `Escritorio.beneficioParcelasMax`/`beneficioPercentualMaxBp`), tipo `BENEFICIO` em `src/lib/honorarios.ts`, `/api/honorarios/teto-do-beneficio`, campo `{{honorarios.beneficio}}`, `contratoSobreBeneficio()` (muda so 1.1 e 1.3). Diferenca daqui: o teto e de cada escritorio (padrao 4 parcelas e 30%), editado pelo administrador |
 
 Ainda nao trazido, por ser maior e pedir decisao do produto:
 
@@ -152,6 +155,7 @@ Ainda nao trazido, por ser maior e pedir decisao do produto:
 
 | Novidade da Roma | Por que |
 |---|---|
+| Processos de quem foi desligado passam ao dono do escritorio (`0c8414d`) | O Processo daqui nao tem advogado responsavel; nao ha o que passar. Volta a pauta se o dono decidir criar o responsavel |
 | Avisos da Asaas ao cliente sem contato: painel e atualizacao do contato antes de cada cobranca (`77ff06b`) | Decisao do dono em 07/12/2026: nao trazer por ora. Hoje o contato vai ao Asaas so na criacao do cliente la |
 | Codigo de atendimento omitido de todas as consultas do cliente (`bb76d03`, a parte do vazamento) | Aqui o codigo ja nasceu em tabela propria (`CodigoDeAtendimento`) e nunca vem junto com o cliente |
 | Ligar a entrevista sem cadastro ao cliente depois (`6b859ab`) | Ja existe: seletor "Ligar ao cliente" em `PainelEntrevistas.tsx` |
