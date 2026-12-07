@@ -17,6 +17,7 @@ const edicao = z.object({
   recebeWhatsapp: z.boolean().optional(),
   recebeResumo: z.boolean().optional(),
   recebeLembretes: z.boolean().optional(),
+  passarPara: z.string().min(1).max(60).nullable().optional(),
 });
 
 /** Edita uma pessoa da equipe. Regras em equipe.ts (editarPessoa). */

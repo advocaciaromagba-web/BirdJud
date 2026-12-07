@@ -4,6 +4,7 @@
 // plataforma, quando ela implanta a conta: a vaga da faixa e conferida, a
 // senha nasce impossivel de adivinhar e o unico caminho para dentro e o
 // convite — que a propria pessoa abre e onde escolhe a senha dela.
+import { passarTrabalho, type TrabalhoEmAberto } from "./desligamento";
 import { randomBytes } from "node:crypto";
 import { comEscritorio, semEscritorio } from "./prisma";
 import { gerarHash } from "./senhas";
@@ -124,6 +125,8 @@ export type EdicaoDePessoa = {
   recebeWhatsapp?: boolean;
   recebeResumo?: boolean;
   recebeLembretes?: boolean;
+  /** Ao desativar: quem assume as tarefas e os compromissos em aberto. Vazio = quem desativou. */
+  passarPara?: string | null;
 };
 
 export class EdicaoRecusada extends Error {
@@ -139,7 +142,7 @@ export async function editarPessoa(
   usuarioId: string,
   dados: EdicaoDePessoa,
   quemEdita: string,
-): Promise<{ id: string; nome: string; email: string; papel: string; ativo: boolean; oabMudou: boolean }> {
+): Promise<{ id: string; nome: string; email: string; papel: string; ativo: boolean; oabMudou: boolean; passou: (TrabalhoEmAberto & { para: string }) | null }> {
   const atual = await comEscritorio(escritorioId, (db) =>
     db.usuario.findFirst({
       where: { id: usuarioId },
@@ -174,6 +177,16 @@ export async function editarPessoa(
   const telefone = dados.telefone === undefined ? atual.telefone : dados.telefone?.trim() || null;
   const desativando = atual.ativo && !ativo;
 
+  // Quem assume o trabalho em aberto: conferido ANTES de desativar, para a
+  // pessoa nao sair deixando tarefa com quem nao existe ou tambem esta fora.
+  let herdeiro: { id: string; nome: string } | null = null;
+  if (desativando) {
+    const paraId = dados.passarPara?.trim() || quemEdita;
+    if (paraId === usuarioId) throw new EdicaoRecusada("Escolha outra pessoa para assumir as tarefas e os compromissos.");
+    herdeiro = await comEscritorio(escritorioId, (db) => db.usuario.findFirst({ where: { id: paraId, ativo: true }, select: { id: true, nome: true } }));
+    if (!herdeiro) throw new EdicaoRecusada("Quem vai assumir as tarefas precisa ser uma pessoa ativa do escritório.");
+  }
+
   const salvo = await comEscritorio(escritorioId, (db) =>
     db.usuario.update({
       where: { id: usuarioId },
@@ -198,5 +211,6 @@ export async function editarPessoa(
       select: { id: true, nome: true, email: true, papel: true, ativo: true },
     }),
   );
-  return { ...salvo, oabMudou: Boolean(oab && oab !== atual.oab) };
+  const passou = herdeiro ? { ...(await passarTrabalho(escritorioId, usuarioId, herdeiro.id)), para: herdeiro.nome } : null;
+  return { ...salvo, oabMudou: Boolean(oab && oab !== atual.oab), passou };
 }

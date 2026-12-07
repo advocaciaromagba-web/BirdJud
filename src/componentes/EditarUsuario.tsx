@@ -15,6 +15,8 @@ type Pessoa = {
   recebeWhatsapp?: boolean;
   recebeResumo?: boolean;
   recebeLembretes?: boolean;
+  /** Tarefas e compromissos em aberto com a pessoa: e o que muda de mao ao desativar. */
+  emAberto?: { tarefas: number; compromissos: number };
 };
 
 const PAPEIS = OPCOES_DE_PAPEL;
@@ -25,11 +27,24 @@ const PAPEIS = OPCOES_DE_PAPEL;
  * último administrador fica, vaga da faixa) são do servidor; aqui só se
  * mostra o que ele respondeu.
  */
-export function EditarUsuario({ pessoa, ehVoce }: { pessoa: Pessoa; ehVoce: boolean }) {
+export function EditarUsuario({
+  pessoa,
+  ehVoce,
+  equipe = [],
+  voceId = "",
+}: {
+  pessoa: Pessoa;
+  ehVoce: boolean;
+  /** Quem pode assumir o trabalho de quem for desativado: as pessoas ativas. */
+  equipe?: { id: string; nome: string }[];
+  voceId?: string;
+}) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [recado, setRecado] = useState<{ texto: string; erro: boolean } | null>(null);
+  const [desativando, setDesativando] = useState(false);
+  const [passarPara, setPassarPara] = useState(voceId);
   const [dados, setDados] = useState({
     nome: pessoa.nome,
     email: pessoa.email,
@@ -56,7 +71,7 @@ export function EditarUsuario({ pessoa, ehVoce }: { pessoa: Pessoa; ehVoce: bool
       return false;
     }
     router.refresh();
-    return true;
+    return (json.usuario ?? true) as { passou?: { tarefas: number; compromissos: number; para: string } | null } | true;
   }
 
   async function salvar(e: React.FormEvent<HTMLFormElement>) {
@@ -77,11 +92,27 @@ export function EditarUsuario({ pessoa, ehVoce }: { pessoa: Pessoa; ehVoce: bool
     }
   }
 
-  async function alternarAtivo() {
-    const desativar = pessoa.ativo;
-    if (desativar && !window.confirm(`Desativar ${pessoa.nome}? A pessoa perde o acesso na hora e libera a vaga da faixa. Dá para reativar depois.`)) return;
-    const ok = await enviar({ ativo: !desativar });
-    if (ok) setRecado({ texto: desativar ? "Pessoa desativada." : "Pessoa reativada.", erro: false });
+  const emAberto = pessoa.emAberto ?? { tarefas: 0, compromissos: 0 };
+  const temTrabalho = emAberto.tarefas + emAberto.compromissos > 0;
+  const outros = equipe.filter((p) => p.id !== pessoa.id);
+
+  async function reativar() {
+    const ok = await enviar({ ativo: true });
+    if (ok) setRecado({ texto: "Pessoa reativada.", erro: false });
+  }
+
+  async function desativar() {
+    const r = await enviar({ ativo: false, passarPara: passarPara || null });
+    if (!r) return;
+    setDesativando(false);
+    const passou = r === true ? null : r.passou;
+    setRecado({
+      texto:
+        passou && passou.tarefas + passou.compromissos > 0
+          ? `Pessoa desativada. ${passou.tarefas} tarefa(s) e ${passou.compromissos} compromisso(s) em aberto passaram para ${passou.para}.`
+          : "Pessoa desativada. Não havia tarefa nem compromisso em aberto com ela.",
+      erro: false,
+    });
   }
 
   return (
@@ -91,11 +122,44 @@ export function EditarUsuario({ pessoa, ehVoce }: { pessoa: Pessoa; ehVoce: bool
           {aberto ? "Fechar" : "Editar"}
         </button>
         {ehVoce ? null : (
-          <button type="button" className="botao-discreto" onClick={alternarAtivo} disabled={ocupado}>
+          <button type="button" className="botao-discreto" onClick={() => (pessoa.ativo ? setDesativando((v) => !v) : reativar())} disabled={ocupado}>
             {pessoa.ativo ? "Desativar" : "Reativar"}
           </button>
         )}
       </div>
+      {desativando ? (
+        <div className="cartao-aperto mt-2 grid gap-2" role="group" aria-label={`Desativar ${pessoa.nome}`}>
+          <p className="esquerda">
+            <strong>Desativar {pessoa.nome}?</strong> A pessoa perde o acesso na hora e libera a vaga da faixa. Dá para reativar depois.
+          </p>
+          <p className="esquerda text-slate-700">
+            {temTrabalho
+              ? `Ela tem ${emAberto.tarefas} tarefa(s) e ${emAberto.compromissos} compromisso(s) em aberto. Nada é excluído: tudo passa para quem você escolher, que redistribui depois em Tarefas e na Agenda.`
+              : "Ela não tem tarefa nem compromisso em aberto."}
+          </p>
+          {temTrabalho ? (
+            <label className="grid gap-1 sm:max-w-sm">
+              Quem assume
+              <select value={passarPara} onChange={(e) => setPassarPara(e.target.value)} className="rounded border border-slate-300 px-3 py-2">
+                {outros.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nome}
+                    {p.id === voceId ? " (você)" : ""}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="botao-principal" onClick={desativar} disabled={ocupado}>
+              {ocupado ? "Desativando…" : "Desativar"}
+            </button>
+            <button type="button" className="botao-discreto" onClick={() => setDesativando(false)} disabled={ocupado}>
+              Cancelar
+            </button>
+          </div>
+        </div>
+      ) : null}
       {aberto ? (
         <form onSubmit={salvar} className="cartao-aperto mt-2 grid gap-3 sm:grid-cols-2">
           <label className="grid gap-1">

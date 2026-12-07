@@ -11,6 +11,7 @@ import { acessoDeTodos } from "@/lib/areas-do-escritorio";
 import { temRemetenteDaPlataforma } from "@/lib/email-plataforma";
 import { FormularioCriar } from "@/componentes/FormularioCriar";
 import { EditarUsuario } from "@/componentes/EditarUsuario";
+import { trabalhoEmAberto } from "@/lib/desligamento";
 import { OPCOES_DE_PAPEL, rotuloDoPapel } from "@/lib/papeis";
 
 const PAPEIS = OPCOES_DE_PAPEL;
@@ -59,6 +60,11 @@ export default async function PaginaUsuarios() {
       },
     }),
   );
+  // O que muda de mao se a pessoa for desativada: a tela diz antes do clique.
+  const emAberto = new Map(
+    await Promise.all(usuarios.filter((u) => u.ativo).map(async (u) => [u.id, await trabalhoEmAberto(contexto.escritorioId, u.id)] as const)),
+  );
+  const ativos = usuarios.filter((u) => u.ativo).map((u) => ({ id: u.id, nome: u.nome }));
 
   return (
     <Estrutura
@@ -142,7 +148,12 @@ export default async function PaginaUsuarios() {
               {usuario.ativo ? "" : " · inativo"}
             </p>
             {contexto.papel === "ADMIN" ? (
-              <EditarUsuario pessoa={usuario} ehVoce={usuario.id === contexto.usuarioId} />
+              <EditarUsuario
+                pessoa={{ ...usuario, emAberto: emAberto.get(usuario.id) }}
+                ehVoce={usuario.id === contexto.usuarioId}
+                equipe={ativos}
+                voceId={contexto.usuarioId}
+              />
             ) : null}
             {contexto.papel === "ADMIN" ? (
               <AreasDoUsuario
