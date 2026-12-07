@@ -40,6 +40,7 @@ DECLARE
     'Prazo',
     'DiaSemExpediente',
     'ItemDeChecklist',
+    'PedidoDeDocumentos',
     'Representante',
     'EntradaDeExtrato',
     'ContratoDeHonorarios',

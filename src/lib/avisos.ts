@@ -1511,3 +1511,34 @@ export async function avisarNotaParaAssinar(
   }
   return criados;
 }
+
+/**
+ * O cliente confirmou o envio dos documentos pelo link: avisa quem fez o
+ * pedido. So e-mail, e so com o modulo: o pedido tambem aparece como
+ * "enviado" em Clientes, para quem nao tem e-mail conectado.
+ */
+export async function avisarDocumentosRecebidos(
+  escritorioId: string,
+  pedido: { id: string; nome: string; arquivos: number; faltou: string[]; criadoPorId: string | null },
+): Promise<boolean> {
+  if (!pedido.criadoPorId || !(await moduloAtivo(escritorioId, "EMAIL"))) return false;
+  const quem = await comEscritorio(escritorioId, (db) =>
+    db.usuario.findFirst({ where: { id: pedido.criadoPorId!, ativo: true }, select: { id: true, email: true } }),
+  );
+  if (!quem?.email) return false;
+  const banca = await daBanca(escritorioId);
+  return criarAviso(escritorioId, {
+    usuarioId: quem.id,
+    canal: "EMAIL",
+    tipo: "DOCUMENTOS_RECEBIDOS",
+    chave: `documentos-recebidos:${pedido.id}`,
+    destino: quem.email,
+    assunto: `Documentos recebidos: ${pedido.nome}`,
+    corpo: [
+      `${pedido.nome} enviou ${pedido.arquivos} arquivo(s) pelo link do pedido de documentos.`,
+      pedido.faltou.length ? `Não enviou: ${pedido.faltou.join("; ")}.` : "Enviou tudo o que foi pedido.",
+      "",
+      `Confira em ${banca.endereco}/clientes`,
+    ].join("\n"),
+  });
+}

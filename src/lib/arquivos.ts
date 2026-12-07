@@ -155,7 +155,11 @@ export type PedidoDeArquivo = {
   nome: string;
   tipo: string;
   conteudo: Buffer;
-  usuarioId: string;
+  /** Nulo quando quem enviou nao e do escritorio (o cliente, pelo link do pedido). */
+  usuarioId: string | null;
+  /** Chegou pelo link de um pedido de documentos, e qual item da lista e. */
+  pedidoId?: string | null;
+  itemDoPedido?: string | null;
   clienteId?: string | null;
   processoId?: string | null;
   /** Anexo de tarefa. Sem clienteId, o arquivo herda o cliente da tarefa. */
@@ -234,6 +238,8 @@ export async function guardarArquivo(
         clienteId: pedido.clienteId ?? null,
         processoId: pedido.processoId ?? null,
         tarefaId: pedido.tarefaId ?? null,
+        pedidoId: pedido.pedidoId ?? null,
+        itemDoPedido: pedido.itemDoPedido ?? null,
       }),
     }),
   );

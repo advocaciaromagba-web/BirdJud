@@ -98,6 +98,7 @@ model Escritorio {
   codigosDeAtendimento CodigoDeAtendimento[]
   entregasDeCodigo     EntregaDeCodigo[]
   arquivos          Arquivo[]
+  pedidosDeDocumentos PedidoDeDocumentos[]
   notas             NotaFiscal[]
   fiscal            Fiscal?
   trabalhos         Trabalho[]
@@ -215,6 +216,7 @@ model Usuario {
   tarefasDesignadas Tarefa[] @relation("TarefasDoResponsavel")
   solucoesDeTarefa Tarefa[] @relation("SolucoesDeTarefa")
   arquivos Arquivo[]
+  pedidosDeDocumentos PedidoDeDocumentos[]
   agendaNoNetlead AgendaNoNetlead?
   criadoEm DateTime  @default(now())
 
@@ -293,6 +295,7 @@ model Cliente {
   prazos Prazo[]
 
   itensDeChecklist ItemDeChecklist[]
+  pedidosDeDocumentos PedidoDeDocumentos[]
 
   representantes Representante[]
 
@@ -1115,6 +1118,11 @@ model Arquivo {
   processo    Processo?    @relation(fields: [processoId], references: [id], onDelete: SetNull)
   tarefa      Tarefa?      @relation(fields: [tarefaId], references: [id], onDelete: SetNull)
   usuario     Usuario?     @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+  /// Chegou pelo link do pedido de documentos, enviado pelo proprio cliente.
+  pedidoId     String?
+  /// Qual documento da lista este arquivo e (a chave do item do pedido).
+  itemDoPedido String?
+  pedido      PedidoDeDocumentos? @relation(fields: [pedidoId], references: [id], onDelete: SetNull)
   lancamentos Lancamento[] @relation("BoletoDoLancamento")
   comprovantesDe Lancamento[] @relation("ComprovanteDoLancamento")
 
@@ -1124,6 +1132,7 @@ model Arquivo {
   @@index([escritorioId, processoId])
   @@index([escritorioId, clienteId])
   @@index([escritorioId, tarefaId])
+  @@index([pedidoId])
 }
 
 // ---------------------------------------------------------------------------
@@ -1944,5 +1953,44 @@ model EntregaDeCodigo {
   escritorio Escritorio @relation(fields: [escritorioId], references: [id], onDelete: Cascade)
   cliente    Cliente    @relation(fields: [clienteId], references: [id], onDelete: Cascade)
 
+  @@index([escritorioId, clienteId])
+}
+
+/// Pedido de documentos ao cliente por link e QR Code (07/12/2026, vindo do
+/// sistema da Advocacia Roma). O link da direito a UMA coisa: mandar arquivo
+/// para este pedido. Nao mostra, nao lista e nao baixa nada.
+/// Ver src/lib/pedido-de-documentos.ts.
+model PedidoDeDocumentos {
+  id           String   @id @default(cuid())
+  escritorioId String
+  /// 32 bytes aleatorios, em base64url. E a unica credencial da pagina publica.
+  token        String   @unique
+  /// Quem vai enviar: cliente ja cadastrado, ou so o nome de quem ainda nao e.
+  clienteId    String?
+  nome         String
+  telefone     String?
+  email        String?
+  /// Chave da acao do catalogo (src/lib/documentos-por-acao.ts).
+  acao         String
+  /// A lista pedida: [{chave, nome, ajuda, obrigatorio}].
+  itens        Json
+  /// ABERTO | ENVIADO | CANCELADO
+  situacao     String   @default("ABERTO")
+  expiraEm     DateTime
+  enviadoEm    DateTime?
+  /// Cadastro pelos documentos pessoais: FEITO | CONFERIR | NAO_FEITO.
+  cadastro       String?
+  cadastroRecado String?
+  /// A leitura guardada enquanto o escritorio decide (CONFERIR).
+  cadastroDados  Json?
+  criadoPorId  String?
+  criadoEm     DateTime @default(now())
+
+  escritorio Escritorio @relation(fields: [escritorioId], references: [id], onDelete: Cascade)
+  cliente    Cliente?   @relation(fields: [clienteId], references: [id], onDelete: SetNull)
+  criadoPor  Usuario?   @relation(fields: [criadoPorId], references: [id], onDelete: SetNull)
+  arquivos   Arquivo[]
+
+  @@index([escritorioId, criadoEm])
   @@index([escritorioId, clienteId])
 }

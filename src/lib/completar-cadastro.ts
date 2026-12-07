@@ -13,6 +13,7 @@ import {
   instrucaoDaPasta,
   motivoDeNaoSerDoCliente,
   type CampoCompletavel,
+  type Decisao,
 } from "./cadastro-pelos-documentos";
 import { escolherDocumentos } from "./documentos-do-cliente";
 
@@ -126,9 +127,29 @@ export async function completarPelosDocumentos(escritorioId: string, clienteId: 
     };
   }
 
-  // Gravado sobre o cadastro COMO ESTA AGORA: alguem pode ter digitado um
-  // campo enquanto a IA lia, e o que foi digitado ganha.
-  const gravados = await comEscritorio(escritorioId, async (db) => {
+  const gravados = await gravarOQueFalta(escritorioId, clienteId, decisao);
+
+  const depois = await comEscritorio(escritorioId, (db) => db.cliente.findFirst({ where: { id: clienteId }, select: DO_CADASTRO }));
+  return {
+    situacao: "PREENCHIDO",
+    recado: `${gravados.length} campo(s) preenchido(s). Confira na ficha: dado lido por IA é sugestão até alguém conferir.`,
+    lidos,
+    preenchidos: gravados.map((campo) => ({ campo, origem: decisao.origem[campo] ?? null })),
+    recusados: decisao.recusados,
+    aindaFalta: depois ? camposFaltando(depois) : [],
+  };
+}
+
+/**
+ * Grava no cadastro o que a leitura trouxe e AINDA falta. Sobre o cadastro
+ * como esta agora: alguem pode ter digitado um campo enquanto a IA lia, e o
+ * que foi digitado ganha. Devolve os campos que de fato entraram, ja marcados
+ * como lidos por IA.
+ */
+export async function gravarOQueFalta(escritorioId: string, clienteId: string, decisao: Decisao): Promise<CampoCompletavel[]> {
+  const campos = Object.keys(decisao.preencher) as CampoCompletavel[];
+  if (campos.length === 0) return [];
+  return comEscritorio(escritorioId, async (db) => {
     const agora = await db.cliente.findFirst({ where: { id: clienteId }, select: DO_CADASTRO });
     if (!agora) return [] as CampoCompletavel[];
     const ainda = new Set(camposFaltando(agora));
@@ -147,14 +168,4 @@ export async function completarPelosDocumentos(escritorioId: string, clienteId: 
     await db.cliente.updateMany({ where: { id: clienteId }, data: dados });
     return entram;
   });
-
-  const depois = await comEscritorio(escritorioId, (db) => db.cliente.findFirst({ where: { id: clienteId }, select: DO_CADASTRO }));
-  return {
-    situacao: "PREENCHIDO",
-    recado: `${gravados.length} campo(s) preenchido(s). Confira na ficha: dado lido por IA é sugestão até alguém conferir.`,
-    lidos,
-    preenchidos: gravados.map((campo) => ({ campo, origem: decisao.origem[campo] ?? null })),
-    recusados: decisao.recusados,
-    aindaFalta: depois ? camposFaltando(depois) : [],
-  };
 }

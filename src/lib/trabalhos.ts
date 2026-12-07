@@ -3,6 +3,7 @@
 // Todo trabalho de escritorio roda dentro de comEscritorio(): mesmo no
 // trabalhador, que conecta com o papel do plano de controle, o codigo de
 // negocio continua vendo so o escritorio da vez.
+import { cadastrarPeloPedido } from "./cadastro-pelo-pedido";
 import { continuarCampanha, gerarCodigosFaltantes } from "./codigos-do-escritorio";
 import { enviarAgendasDoEscritorio } from "./netlead";
 import { conferirEntregas } from "./entrega-do-escritorio";
@@ -525,7 +526,15 @@ async function agendaNoNetlead({ escritorioId, dados }: Contexto): Promise<void>
   await enviarAgendasDoEscritorio(escritorioId, so);
 }
 
+/** Le os documentos pessoais enviados pelo link e faz o primeiro cadastro (ou completa). */
+async function cadastroDoPedido({ escritorioId, dados }: Contexto): Promise<void> {
+  const pedidoId = typeof (dados as { pedidoId?: unknown } | null)?.pedidoId === "string" ? (dados as { pedidoId: string }).pedidoId : null;
+  if (!escritorioId || !pedidoId) throw new Error("CADASTRO_DO_PEDIDO exige escritório e pedido.");
+  await cadastrarPeloPedido(escritorioId, pedidoId);
+}
+
 export const EXECUTORES: Record<string, (ctx: Contexto) => Promise<void>> = {
+  CADASTRO_DO_PEDIDO: cadastroDoPedido,
   AVISAR: avisar,
   LEMBRAR: lembrar,
   SINCRONIZAR_COBRANCAS: sincronizarCobrancasDoEscritorio,
@@ -554,6 +563,7 @@ export const TRABALHOS_DA_PLATAFORMA = new Set([
 /** Modulo exigido por tipo de trabalho. Sem modulo, so o nucleo. */
 const MODULO_DO_TRABALHO: Record<string, Modulo | undefined> = {
   // Escritorio que nao contratou publicacoes nao gera trabalho de captura.
+  CADASTRO_DO_PEDIDO: "IA",
   CAPTURAR_PUBLICACOES: "PUBLICACOES_DJEN",
   IMPORTAR_PROCESSOS: "PUBLICACOES_DJEN",
   TRIAR_PUBLICACOES: "PUBLICACOES_DJEN",

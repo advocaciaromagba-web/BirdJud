@@ -7,6 +7,9 @@ import { FormularioCriar } from "@/componentes/FormularioCriar";
 import { pendenciasDoCliente, quantasImpedem } from "@/lib/clientes";
 import { CadastrosIncompletos } from "@/componentes/CadastrosIncompletos";
 import { cadastrosIncompletos } from "@/lib/completar-cadastro";
+import { PedirDocumentos } from "@/componentes/PedirDocumentos";
+import { pedidosDoEscritorio } from "@/lib/pedido-de-documentos";
+import { dataBR } from "@/lib/datas";
 
 export default async function PaginaClientes() {
   const contexto = await contextoDaPagina(undefined, "CLIENTES");
@@ -30,6 +33,8 @@ export default async function PaginaClientes() {
 
   const incompletos = await cadastrosIncompletos(contexto.escritorioId);
   // A leitura abre o que esta guardado em Arquivos: sem os dois modulos nao ha o que ler.
+  // Os arquivos enviados pelo link sao guardados em Arquivos: sem o modulo, nao ha onde.
+  const pedidos = modulos.includes("NUVEM") ? await pedidosDoEscritorio(contexto.escritorioId) : [];
   const comIA = modulos.includes("IA") && modulos.includes("NUVEM") && !contexto.suporte;
 
   return (
@@ -137,6 +142,25 @@ export default async function PaginaClientes() {
         cliente mostra o que falta e o que aquilo atrapalha.
       </p>
 
+      {modulos.includes("NUVEM") && !contexto.suporte ? (
+        <PedirDocumentos
+          clientes={clientes.map((c) => ({ id: c.id, nome: c.nome }))}
+          comIA={modulos.includes("IA")}
+          pedidos={pedidos.map((p) => ({
+            id: p.id,
+            nome: p.nome,
+            clienteId: p.clienteId,
+            acao: p.acao,
+            situacao: p.situacao,
+            criadoEmBR: dataBR.format(p.criadoEm),
+            enviadoEmBR: p.enviadoEm ? dataBR.format(p.enviadoEm) : null,
+            itens: p.itens,
+            arquivos: p.arquivos,
+            cadastro: p.cadastro,
+            cadastroRecado: p.cadastroRecado,
+          }))}
+        />
+      ) : null}
       <CadastrosIncompletos clientes={incompletos} comIA={comIA} />
 
       {clientes.length === 0 ? (
