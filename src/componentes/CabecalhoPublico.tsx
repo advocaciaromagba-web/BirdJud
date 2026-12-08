@@ -5,9 +5,11 @@ import { useState } from "react";
 import { MarcaBirdJud } from "./MarcaBirdJud";
 import { BotaoWhatsapp } from "./BotaoWhatsapp";
 
+// Rotulos curtos, de uma linha so: rotulo comprido quebrava em duas e o
+// cabecalho ficava com um item mais alto que o outro.
 const AREAS = [
   { href: "/#recursos", rotulo: "Recursos" },
-  { href: "/#sistema", rotulo: "O sistema por dentro" },
+  { href: "/conheca", rotulo: "Conheça o sistema" },
   { href: "/planos", rotulo: "Planos" },
   { href: "/#quem-somos", rotulo: "Quem somos" },
   { href: "/#contato", rotulo: "Contato" },
@@ -27,45 +29,44 @@ export function CabecalhoPublico() {
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 lg:gap-4 py-3 sm:px-6">
+      <header className="sticky top-0 z-30 border-b border-slate-200/80 bg-white/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
           <div className="shrink-0">
             <MarcaBirdJud tamanho="pequena" />
           </div>
 
-          <nav aria-label="Navegação do site" className="ml-6 hidden flex-1 items-center gap-6 text-sm lg:flex">
+          {/* O menu fica no CENTRO, entre a marca e os botoes; cada item tem a
+              mesma altura e nunca quebra linha. Abaixo de 1100px ele recolhe
+              inteiro, em vez de espremer. */}
+          <nav
+            aria-label="Navegação do site"
+            className="hidden flex-1 items-center justify-center gap-1 min-[1100px]:flex"
+          >
             {AREAS.map((area) => (
-              <Link
-                key={area.href}
-                href={area.href}
-                className="text-slate-600 transition hover:text-slate-900"
-              >
+              <Link key={area.href} href={area.href} className="item-do-menu">
                 {area.rotulo}
               </Link>
             ))}
           </nav>
 
-          <div className="ml-auto hidden items-center gap-3 lg:flex">
+          <div className="ml-auto hidden shrink-0 items-center gap-2 min-[1100px]:flex">
             {/*
               Quem JA e cliente entra por aqui. Até este botão existir, o site
               público só oferecia cadastro: para entrar, a pessoa precisava
               lembrar o próprio endereço de cabeça ou procurar um e-mail antigo.
             */}
-            <Link
-              href="/entrar"
-              className="rounded-[var(--raio)] px-3 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 hover:text-slate-900"
-            >
-              Entrar no meu escritório
+            <Link href="/entrar" className="item-do-menu font-medium text-slate-800">
+              Entrar
             </Link>
-            <Link href="/cadastro" className="botao-principal">
-              Criar o sistema do meu escritório
+            <Link href="/cadastro" className="botao-principal h-10 min-h-0 whitespace-nowrap px-4">
+              Testar grátis
             </Link>
           </div>
 
           {/* No celular os dois atalhos ficam a vista, ao lado do menu: sem
               eles o cabecalho mostrava so a marca e o icone, e quem ja e
               cliente nao achava por onde entrar. */}
-          <div className="ml-auto flex items-center gap-1 lg:hidden">
+          <div className="ml-auto flex items-center gap-1 min-[1100px]:hidden">
             <Link
               href="/entrar"
               className="flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
@@ -85,7 +86,7 @@ export function CabecalhoPublico() {
             onClick={() => setAberto((estava) => !estava)}
             aria-expanded={aberto}
             aria-label="Menu"
-            className="grid h-11 w-11 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 lg:hidden"
+            className="grid h-11 w-11 place-items-center rounded-lg text-slate-600 hover:bg-slate-100 min-[1100px]:hidden"
           >
             <svg
               viewBox="0 0 24 24"
@@ -104,7 +105,7 @@ export function CabecalhoPublico() {
         </div>
 
         {aberto ? (
-          <div className="border-t border-slate-200 bg-white lg:hidden">
+          <div className="border-t border-slate-200 bg-white min-[1100px]:hidden">
             <nav aria-label="Navegação do site no celular" className="mx-auto grid max-w-6xl gap-1 px-4 py-3 sm:px-6">
               {AREAS.map((area) => (
                 <Link

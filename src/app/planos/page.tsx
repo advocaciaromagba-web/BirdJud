@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { escritorioDoEndereco } from "@/lib/sessao";
 import { DIAS_DE_TESTE } from "@/lib/precos";
+import { RodapePublico } from "@/componentes/RodapePublico";
 import { CabecalhoPublico } from "@/componentes/CabecalhoPublico";
 import { SimuladorDePlanos } from "@/componentes/SimuladorDePlanos";
 import { tabelaVigente } from "@/lib/tabela-de-precos";
@@ -31,27 +32,27 @@ export default async function PaginaPlanos() {
   }
 
   return (
-    <>
+    <div className="sitio flex min-h-screen flex-col">
       <CabecalhoPublico />
-      <main className="pagina">
-        <div className="max-w-2xl">
+      <main className="secao">
+        <div className="abertura">
           <p className="sobretitulo">Planos</p>
-          <h1 className="regua-destaque mt-2 text-3xl">
+          <h1 style={{ fontSize: "clamp(1.875rem, 1.3rem + 2vw, 2.75rem)", lineHeight: 1.1 }} className="mt-3">
             Do escritório organizado ao escritório inteiro
           </h1>
-          <p className="chamada mt-4">
+          <p>
             Quatro planos prontos, do mais simples ao mais completo — ou monte o
             seu, módulo a módulo. {DIAS_DE_TESTE} dias de teste, sem cartão.
           </p>
         </div>
 
-        <div className="mt-10">
+        <div className="mt-12">
           <SimuladorDePlanos contato={process.env.CONTATO_COMERCIAL} tabela={await tabelaVigente()} />
         </div>
 
-        <section className="mt-14 max-w-3xl">
-          <h2>O que vale para todos os planos</h2>
-          <ul className="mt-3 grid gap-2 text-sm leading-relaxed text-slate-600">
+        <section className="mx-auto mt-20 max-w-3xl">
+          <h2 className="text-center">O que vale para todos os planos</h2>
+          <ul className="mt-6 grid gap-3 text-sm leading-relaxed text-slate-600">
             <li className="filete-destaque pl-4">
               O endereço e a marca são do escritório:{" "}
               <code>seu-escritório.birdjud.com.br</code>, com a logo e as cores
@@ -80,15 +81,12 @@ export default async function PaginaPlanos() {
               fica gravado na assinatura do escritório.
             </li>
           </ul>
-        </section>
-
-        <footer className="mt-14 border-t border-slate-200 pt-8 text-sm text-slate-500">
-          <p>
-            Os valores desta página são a tabela vigente da plataforma. BirdJud{" "}
-            <span className="destaque">·</span> by Blackbird
+          <p className="ao-centro mt-8 text-center text-sm text-slate-500">
+            Os valores desta página são a tabela vigente da plataforma.
           </p>
-        </footer>
+        </section>
       </main>
-    </>
+      <RodapePublico />
+    </div>
   );
 }

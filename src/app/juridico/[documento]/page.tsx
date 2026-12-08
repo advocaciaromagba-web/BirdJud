@@ -1,3 +1,5 @@
+import { CabecalhoPublico } from "@/componentes/CabecalhoPublico";
+import { RodapePublico } from "@/componentes/RodapePublico";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { notFound } from "next/navigation";
@@ -38,10 +40,12 @@ export default async function PaginaDocumento({
   const linhas = texto.split("\n");
 
   return (
-    <main className="mx-auto max-w-3xl p-8">
-      <p className="text-sm uppercase tracking-wide text-marca">BirdJud</p>
+    <div className="flex min-h-screen flex-col">
+    <CabecalhoPublico />
+    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-14 sm:px-6">
+      <p className="sobretitulo">Documentos jurídicos</p>
       <p className="mt-1 text-xs text-slate-500">
-        Versao {VERSAO_DOS_DOCUMENTOS}
+        Versão {VERSAO_DOS_DOCUMENTOS}
       </p>
       <article className="mt-6 space-y-3 text-[15px] leading-relaxed">
         {linhas.map((linha, indice) => {
@@ -73,7 +77,7 @@ export default async function PaginaDocumento({
           if (linha.startsWith("- ")) {
             return (
               <p key={chave} className="pl-5 text-slate-800">
-                • {linha.slice(2)}
+                • {comNegrito(linha.slice(2))}
               </p>
             );
           }
@@ -87,11 +91,18 @@ export default async function PaginaDocumento({
           if (!linha.trim()) return null;
           return (
             <p key={chave} className="text-slate-800">
-              {linha}
+              {comNegrito(linha)}
             </p>
           );
         })}
       </article>
     </main>
+    <RodapePublico />
+    </div>
   );
+}
+
+/** O **negrito** do markdown vira negrito; antes os asteriscos saiam na tela. */
+function comNegrito(linha: string) {
+  return linha.split(/\*\*(.+?)\*\*/g).map((parte, i) => (i % 2 === 1 ? <strong key={i}>{parte}</strong> : parte));
 }

@@ -1,3 +1,5 @@
+import { CabecalhoPublico } from "@/componentes/CabecalhoPublico";
+import { RodapePublico } from "@/componentes/RodapePublico";
 import type { Metadata } from "next";
 import "./conheca.css";
 
@@ -21,10 +23,11 @@ export const metadata: Metadata = {
  */
 export default function PaginaConheca() {
   return (
+    <>
+    <CabecalhoPublico />
     <div className="conheca">
       <header className="capa">
         <div className="dentro">
-          <div className="marca"><img src="/marca/simbolo.png" alt="" /><div><a href="/"><b>BirdJud</b></a><br /><span>by Blackbird</span></div></div>
           <p className="sobre">Gestão jurídica com inteligência artificial</p>
           <h1>Mais tempo para o que realmente importa.</h1>
           <p className="linha-fina">O BirdJud cuida do que consome o dia do escritório: publicação, prazo, cadastro, cobrança e nota. A IA lê os papéis, o sistema calcula os prazos, e cada cliente recebe um código que barra o golpe do falso advogado.</p>
@@ -307,8 +310,10 @@ export default function PaginaConheca() {
       </section>
 
       <footer>
-        <div className="dentro">BirdJud, by Blackbird · birdjud.com.br · As telas mostram um escritório de demonstração, com dados fictícios. Nas telas de IA, a resposta exibida é um exemplo.</div>
+        <div className="dentro">As telas mostram um escritório de demonstração, com dados fictícios. Nas telas de IA, a resposta exibida é um exemplo.</div>
       </footer>
     </div>
+    <RodapePublico />
+    </>
   );
 }

@@ -488,3 +488,63 @@ p.esquerda {
   @apply grid gap-4;
   grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
 }
+
+/* ---------- site publico ---------- */
+/*
+ * O que vale para as paginas de venda (capa, planos, cadastro, entrar).
+ *
+ * Texto alinhado a esquerda e sem hifenizacao: justificado em cartao estreito
+ * abria buraco entre as palavras e partia "escrito-rio" no meio, e cada bloco
+ * terminava numa largura diferente. O justificado continua nos documentos
+ * (contrato, termos, pecas), que e onde ele da aspecto de documento.
+ */
+.sitio p,
+.sitio li,
+.sitio dd {
+  text-align: left;
+  hyphens: manual;
+  text-wrap: pretty;
+}
+.sitio h1,
+.sitio h2,
+.sitio h3 {
+  text-wrap: balance;
+}
+.sitio .ao-centro p,
+.sitio p.ao-centro {
+  text-align: center;
+}
+/* Item do menu do cabecalho: todos da mesma altura, numa linha so. */
+.item-do-menu {
+  border-radius: var(--raio);
+  transition:
+    background-color var(--duracao) var(--curva),
+    color var(--duracao) var(--curva);
+  @apply inline-flex h-10 items-center whitespace-nowrap px-3 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+}
+/* Uma secao da capa: o mesmo respiro em todas. */
+.secao {
+  @apply mx-auto w-full max-w-6xl scroll-mt-20 px-4 py-20 sm:px-6 lg:py-24;
+}
+/* Abertura de secao: rotulo, titulo e uma frase, sempre no centro. */
+.abertura {
+  @apply mx-auto max-w-2xl text-center;
+}
+.abertura h2 {
+  font-size: clamp(1.625rem, 1.2rem + 1.6vw, 2.375rem);
+  line-height: 1.15;
+  @apply mt-3 font-bold;
+}
+.abertura p:not(.sobretitulo) {
+  @apply mt-4 text-center text-base leading-relaxed text-slate-600;
+}
+/* Selo do icone nos cartoes de recurso. */
+.selo-do-icone {
+  border-radius: var(--raio);
+  background-color: color-mix(in srgb, var(--marca-secundaria) 16%, white);
+  color: var(--marca-secundaria-texto);
+  @apply grid h-10 w-10 place-items-center;
+}
+.sitio .abertura .sobretitulo {
+  text-align: center;
+}

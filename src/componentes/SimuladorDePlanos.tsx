@@ -112,8 +112,8 @@ export function SimuladorDePlanos({
 
   return (
     <>
-      <section>
-        <div className="flex flex-wrap items-center gap-2">
+      <section className="ao-centro">
+        <div className="flex flex-wrap items-center justify-center gap-2">
           <span className="text-sm text-slate-600">Tamanho do escritório:</span>
           {FAIXAS_PUBLICADAS.map((opcao) => (
             <button
@@ -150,7 +150,7 @@ export function SimuladorDePlanos({
         </p>
       </section>
 
-      <section className="mt-8 grid gap-4 lg:grid-cols-4">
+      <section className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {PLANOS.map((plano) => {
           const doPlano = contaDoPlano(plano, faixa, tabela);
           const escolhido = equivalente === plano;
@@ -158,14 +158,23 @@ export function SimuladorDePlanos({
           return (
             <article
               key={plano}
-              className={`cartao flex flex-col ${top ? "ring-1" : ""}`}
-              style={
-                top ? { borderColor: "var(--marca-secundaria)" } : undefined
-              }
+              className="cartao relative flex flex-col p-6"
+              style={top ? { boxShadow: "0 0 0 2px var(--marca-secundaria), var(--sombra-media)" } : undefined}
             >
-              {top ? <p className="sobretitulo">Mais completo</p> : null}
-              <h2 className="mt-1 text-lg">{PLANO[plano].rotulo}</h2>
-              <p className="mt-1 text-sm leading-relaxed text-slate-600">
+              {/* O selo fica FORA do fluxo: dentro dele, empurrava o cartao do
+                  Completo uma linha para baixo e os quatro desalinhavam. */}
+              {top ? (
+                <span
+                  className="absolute -top-3 left-6 rounded-full px-3 py-0.5 text-xs font-semibold"
+                  style={{ backgroundColor: "var(--marca-secundaria)", color: "var(--marca-primaria)" }}
+                >
+                  Mais completo
+                </span>
+              ) : null}
+              <h2 className="text-lg">{PLANO[plano].rotulo}</h2>
+              {/* Altura reservada: a chamada tem de 3 a 5 linhas, e sem isso o
+                  preco de cada cartao caia numa altura diferente. */}
+              <p className="mt-1 text-sm leading-relaxed text-slate-600 lg:min-h-[7.5rem]">
                 {PLANO[plano].chamada}
               </p>
 

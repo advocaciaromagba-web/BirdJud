@@ -1,6 +1,7 @@
 import { escritorioDoEndereco } from "@/lib/sessao";
 import { DIAS_DE_TESTE } from "@/lib/precos";
 import { FormularioCadastro } from "@/componentes/FormularioCadastro";
+import { RodapePublico } from "@/componentes/RodapePublico";
 import { CabecalhoPublico } from "@/componentes/CabecalhoPublico";
 import { MODULOS, FAIXAS_PUBLICADAS, type Modulo } from "@/lib/catalogo";
 import { contaMontada, modulosDoPlano } from "@/lib/planos";
@@ -44,16 +45,19 @@ export default async function PaginaCadastro({
   const conta = contaMontada(escolhidos, FAIXAS_PUBLICADAS[0], await tabelaVigente());
 
   return (
-    <>
+    <div className="sitio flex min-h-screen flex-col">
       <CabecalhoPublico />
-      <main className="pagina-estreita">
-        <h1 className="regua-destaque text-3xl">
-          Criar o sistema do seu escritório
-        </h1>
-        <p className="chamada mt-4">
-          Seu escritório, sua marca, seus dados isolados. {DIAS_DE_TESTE} dias
-          de teste, sem cartão.
-        </p>
+      <main className="pagina-estreita flex-1 py-14">
+        <div className="abertura">
+          <p className="sobretitulo">Teste grátis</p>
+          <h1 style={{ fontSize: "clamp(1.75rem, 1.3rem + 1.8vw, 2.5rem)", lineHeight: 1.1 }} className="mt-3">
+            Criar o sistema do seu escritório
+          </h1>
+          <p>
+            Seu escritório, sua marca, seus dados isolados. {DIAS_DE_TESTE} dias
+            de teste, sem cartão.
+          </p>
+        </div>
         <FormularioCadastro
           dominio={dominio}
           dias={DIAS_DE_TESTE}
@@ -62,6 +66,7 @@ export default async function PaginaCadastro({
           mensalidadeCentavos={conta.totalCentavos}
         />
       </main>
-    </>
+      <RodapePublico />
+    </div>
   );
 }
